@@ -14,3 +14,9 @@ Closes #
 
 ## Verification
 <!-- Tests run, and what was checked in the browser. -->
+
+## Independent review
+<!-- Merge gate (docs/architecture.md): fresh reviewer verdict on the final commit. -->
+- Verdict: APPROVE / CHANGES REQUESTED
+- Reviewed commit: <sha>
+- Blocking findings and how they were resolved:

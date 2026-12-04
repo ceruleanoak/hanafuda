@@ -10,7 +10,7 @@
 - **Player-facing text** goes in copy keys, not inline `this.message = '...'` (A8). Use **`debugLogger`**, not `console.log` (A9).
 - **Rules changes ship with tests** in `tests/` (`npm test`, `node --test`) (A10).
 - **If a budget fails:** move the code to the right module (Path A/B in `docs/architecture.md`). Never raise a pattern budget. Never raise the `main.js` budget.
-- One change class per PR, linked to its issue. Contract changes need an ADR in `docs/adr/`. **Claude merges only after CI is green and an independent review subagent has approved the diff.**
+- One change class per PR, linked to its issue. Contract changes need an ADR in `docs/adr/`. **Claude merges only after CI is green on the final commit and a fresh independent reviewer (`.claude/agents/independent-reviewer.md`) returns `VERDICT: APPROVE` on that commit. Fixes after CHANGES REQUESTED need a new review.**
 
 ## Project Overview
 A web-based Hanafuda card game framework with 5 game modes (Koi-Koi, Sakura, Hachi-Hachi, Match, Shop) that share rendering, animation and core systems. The codebase is partway through the hardening roadmap in `docs/architecture.md`. Follow the rules for all new code; existing violations are tracked by the ratchet counters.
