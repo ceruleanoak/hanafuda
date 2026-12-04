@@ -771,12 +771,18 @@ export class Card3DManager {
       };
 
       // Check if visible in viewport
+      const wasVisible = card.isVisible;
       card.isVisible = !(
         card.screenAABB.maxX < 0 ||
         card.screenAABB.minX > this.viewportWidth ||
         card.screenAABB.maxY < 0 ||
         card.screenAABB.minY > this.viewportHeight
       );
+
+      // Visibility changes alter the render/hit-test set (#166)
+      if (card.isVisible !== wasVisible) {
+        this.renderQueueDirty = true;
+      }
     });
   }
 
@@ -790,12 +796,19 @@ export class Card3DManager {
       this.renderQueueDirty = false; // Mark as clean after rebuild
     }
 
-    // Sort by render layer first, then Z position
+    // Sort by render layer, then Z, then deterministic tiebreaks so
+    // tied cards never depend on the array's previous order (#160)
     this.renderQueue.sort((a, b) => {
       if (a.renderLayer !== b.renderLayer) {
         return a.renderLayer - b.renderLayer;
       }
-      return a.z - b.z;
+      if (a.z !== b.z) {
+        return a.z - b.z;
+      }
+      if (a.homeIndex !== b.homeIndex) {
+        return a.homeIndex - b.homeIndex;
+      }
+      return a.id - b.id;
     });
 
     return this.renderQueue;
@@ -806,9 +819,11 @@ export class Card3DManager {
    */
   getCardAtPosition(screenX, screenY) {
     // Check cards in reverse order (top to bottom)
-    const visibleCards = this.getVisibleCards().reverse();
+    // Iterate backwards without mutating the shared render queue (#160)
+    const visibleCards = this.getVisibleCards();
 
-    for (const card of visibleCards) {
+    for (let i = visibleCards.length - 1; i >= 0; i--) {
+      const card = visibleCards[i];
       if (this.pointInAABB(screenX, screenY, card.screenAABB)) {
         return card;
       }
