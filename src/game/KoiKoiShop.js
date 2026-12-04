@@ -5,6 +5,7 @@
  */
 
 import { KoiKoi } from './KoiKoi.js';
+import { createKoikoiState } from './koikoi/rulesCore.js';
 import { Deck } from './Deck.js';
 import { Yaku } from './Yaku.js';
 import { HANAFUDA_DECK, CARD_TYPES } from '../data/cards.js';
@@ -294,25 +295,7 @@ export class KoiKoiShop extends KoiKoi {
     this.opponentYaku = [];
 
     // Reset koi-koi state
-    this.koikoiState = {
-      playerCalled: false,
-      opponentCalled: false,
-      playerCount: 0,
-      opponentCount: 0,
-      roundActive: true,
-      waitingForDecision: false,
-      decisionPlayer: null,
-      roundWinner: null,
-      shobuCaller: null,
-      resumeAction: null,
-      playerScoreAtKoikoi: 0,
-      opponentScoreAtKoikoi: 0,
-      playerGetsMultiplier: false,
-      opponentGetsMultiplier: false
-    };
-
-    this.previousPlayerYaku = [];
-    this.previousOpponentYaku = [];
+    this.koikoiState = createKoikoiState();
     this.turnStartYaku = {
       player: [],
       opponent: []
@@ -957,42 +940,16 @@ export class KoiKoiShop extends KoiKoi {
   }
 
   /**
-   * Override to skip yaku messages and koi-koi decisions in shop mode
+   * Shop mode has no traditional yaku messages or koi-koi decisions: yaku are
+   * tracked for display only, and play continues until the win condition is
+   * met or the hands run out.
    */
-  updateYaku(player, deferDecision = false) {
-    // In shop mode, silently update yaku without showing traditional messages
-    const captured = player === 'player' ? this.playerCaptured : this.opponentCaptured;
-    const yaku = Yaku.checkYaku(captured, this.gameOptions);
-
-    if (player === 'player') {
-      this.playerYaku = yaku;
-    } else {
-      this.opponentYaku = yaku;
-    }
-
-    // Don't show traditional yaku messages - only win condition progress matters
-    // Don't trigger koi-koi decisions
-    return;
+  updateYaku(seat) {
+    this.setYaku(seat, Yaku.checkYaku(this.capturedOf(seat), this.gameOptions));
   }
 
-  /**
-   * Override to skip koi-koi decisions in shop mode
-   */
-  checkForKoikoiDecision(player) {
-    // In shop mode, we don't use the koi-koi system
-    // Just continue playing until win condition is met or deck runs out
-    // Still update yaku for tracking purposes
-    const captured = player === 'player' ? this.playerCaptured : this.opponentCaptured;
-    const currentYaku = Yaku.checkYaku(captured, this.gameOptions);
-
-    if (player === 'player') {
-      this.playerYaku = currentYaku;
-    } else {
-      this.opponentYaku = currentYaku;
-    }
-
-    // Don't set waitingForDecision - just continue playing
-    return;
+  checkForKoikoiDecision(seat) {
+    this.updateYaku(seat);
   }
 
   /**
