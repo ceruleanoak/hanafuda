@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run check:arch && npm test && vite build",
     "preview": "vite preview",
-    "deploy": "vite build && gh-pages -d dist"
+    "deploy": "npm run build && gh-pages -d dist",
+    "test": "node --test 'tests/**/*.test.js'",
+    "check:arch": "node tools/check-architecture.js"
   },
   "devDependencies": {
     "gh-pages": "^6.0.0",
