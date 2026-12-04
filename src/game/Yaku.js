@@ -2,7 +2,86 @@
  * Yaku - Scoring combinations in Koi-Koi
  */
 
-import { HANAFUDA_DECK, CARD_TYPES } from '../data/cards.js';
+import { HANAFUDA_DECK, CARD_TYPES, MONTHS } from '../data/cards.js';
+
+/**
+ * Koi-Koi yaku point values - single source of truth for scoring,
+ * the Trick List and AI valuation.
+ * Ladder yaku (Ribbons/Animals/Chaff) score BASE at the minimum count, +1 per extra card.
+ */
+export const YAKU_POINTS = {
+  FIVE_BRIGHTS: 10,
+  FOUR_BRIGHTS: 8,
+  RAINY_FOUR_BRIGHTS: 7,
+  THREE_BRIGHTS: 6,
+  POETRY_RIBBONS: 5,
+  BLUE_RIBBONS: 5,
+  BOAR_DEER_BUTTERFLY: 5,
+  RIBBONS_BASE: 1,
+  ANIMALS_BASE: 1,
+  CHAFF_BASE: 1,
+  VIEWING_SAKE: 3,
+  MOON_VIEWING_SAKE: 3
+};
+
+export const YAKU_MIN_CARDS = { RIBBONS: 5, ANIMALS: 5, CHAFF: 10 };
+
+/**
+ * Card predicates shared by scoring, progress tracking and the Trick List.
+ */
+export const YAKU_CARD_RULES = {
+  isBright: c => c.type === CARD_TYPES.BRIGHT,
+  isRainMan: c => c.type === CARD_TYPES.BRIGHT && c.month === MONTHS.NOVEMBER,
+  isNonRainBright: c => c.type === CARD_TYPES.BRIGHT && c.month !== MONTHS.NOVEMBER,
+  isPoetryRibbon: c => c.type === CARD_TYPES.RIBBON && c.ribbonColor === 'red' &&
+    [MONTHS.JANUARY, MONTHS.FEBRUARY, MONTHS.MARCH].includes(c.month),
+  isBlueRibbon: c => c.type === CARD_TYPES.RIBBON && c.ribbonColor === 'blue',
+  isRibbon: c => c.type === CARD_TYPES.RIBBON,
+  isAnimal: c => c.type === CARD_TYPES.ANIMAL,
+  isChaff: c => c.type === CARD_TYPES.CHAFF,
+  isBoar: c => c.type === CARD_TYPES.ANIMAL && c.month === MONTHS.JULY,
+  isDeer: c => c.type === CARD_TYPES.ANIMAL && c.month === MONTHS.OCTOBER,
+  isButterflies: c => c.type === CARD_TYPES.ANIMAL && c.month === MONTHS.JUNE,
+  isCurtain: c => c.type === CARD_TYPES.BRIGHT && c.month === MONTHS.MARCH,
+  isMoon: c => c.type === CARD_TYPES.BRIGHT && c.month === MONTHS.AUGUST,
+  isSakeCup: c => c.type === CARD_TYPES.ANIMAL && c.month === MONTHS.SEPTEMBER
+};
+
+const R = YAKU_CARD_RULES;
+const P = YAKU_POINTS;
+
+/**
+ * Display table for the Trick List. `eligible` selects the cards shown from HANAFUDA_DECK.
+ */
+export const KOIKOI_YAKU_TABLE = [
+  { name: 'Five Brights', points: P.FIVE_BRIGHTS, type: 'brights',
+    description: 'All 5 brights: Crane + Curtain + Moon + Rain Man + Phoenix', eligible: R.isBright },
+  { name: 'Four Brights', points: P.FOUR_BRIGHTS, type: 'brights',
+    description: 'Crane + Curtain + Moon + Phoenix (no Rain Man)', eligible: R.isNonRainBright },
+  { name: 'Rainy Four Brights', points: P.RAINY_FOUR_BRIGHTS, type: 'brights',
+    description: 'Rain Man + any 3 of: Crane, Curtain, Moon, Phoenix', eligible: R.isBright },
+  { name: 'Three Brights', points: P.THREE_BRIGHTS, type: 'brights',
+    description: 'Any 3 of: Crane, Curtain, Moon, Phoenix (Rain Man does not count)', eligible: R.isNonRainBright },
+  { name: 'Poetry Ribbons', points: P.POETRY_RIBBONS, type: 'ribbons',
+    description: `Red poetry ribbons: Jan + Feb + Mar. With Blue Ribbons too: ${P.POETRY_RIBBONS + P.BLUE_RIBBONS}`,
+    eligible: R.isPoetryRibbon },
+  { name: 'Blue Ribbons', points: P.BLUE_RIBBONS, type: 'ribbons',
+    description: `Blue ribbons: Jun + Sep + Oct. With Poetry Ribbons too: ${P.POETRY_RIBBONS + P.BLUE_RIBBONS}`,
+    eligible: R.isBlueRibbon },
+  { name: 'Boar-Deer-Butterfly', points: P.BOAR_DEER_BUTTERFLY, type: 'animals',
+    description: 'Boar + Deer + Butterflies',
+    eligible: c => R.isBoar(c) || R.isDeer(c) || R.isButterflies(c) },
+  { name: `Ribbons (${YAKU_MIN_CARDS.RIBBONS}+)`, points: `${P.RIBBONS_BASE}+`, type: 'ribbons',
+    description: `Any ${YAKU_MIN_CARDS.RIBBONS} ribbons: ${P.RIBBONS_BASE} pt, +1 per extra ribbon`, eligible: R.isRibbon },
+  { name: `Animals (${YAKU_MIN_CARDS.ANIMALS}+)`, points: `${P.ANIMALS_BASE}+`, type: 'animals',
+    description: `Any ${YAKU_MIN_CARDS.ANIMALS} animals: ${P.ANIMALS_BASE} pt, +1 per extra animal`, eligible: R.isAnimal },
+  { name: 'Viewing Sake', points: P.VIEWING_SAKE, type: 'special',
+    description: 'Sake Cup + Curtain', eligible: c => R.isSakeCup(c) || R.isCurtain(c) },
+  { name: 'Moon Viewing Sake', points: P.MOON_VIEWING_SAKE, type: 'special',
+    description: 'Sake Cup + Moon', eligible: c => R.isSakeCup(c) || R.isMoon(c) },
+  { name: `Chaff (${YAKU_MIN_CARDS.CHAFF}+)`, points: `${P.CHAFF_BASE}+`, type: 'chaff',
+    description: `Any ${YAKU_MIN_CARDS.CHAFF} chaff: ${P.CHAFF_BASE} pt, +1 per extra chaff`, eligible: R.isChaff }
+];
 
 export class Yaku {
   /**
@@ -13,56 +92,57 @@ export class Yaku {
    */
   static checkYaku(cards, gameOptions = null) {
     const yaku = [];
+    // Point values: see YAKU_POINTS
 
-    // Five Brights (五光) - 15 points (all 5 bright cards)
+    // Five Brights (五光) - all 5 bright cards
     const fiveBrights = this.checkFiveBrights(cards);
     if (fiveBrights) yaku.push(fiveBrights);
 
-    // Four Brights (四光) - 10 points (4 bright cards, excluding rain man)
+    // Four Brights (四光) - 4 bright cards, excluding Rain Man
     const fourBrights = this.checkFourBrights(cards);
     if (fourBrights && !fiveBrights) yaku.push(fourBrights);
 
-    // Rainy Four Brights (雨四光) - 8 points (4 brights including rain man)
+    // Rainy Four Brights (雨四光) - 4 brights including Rain Man
     const rainyFourBrights = this.checkRainyFourBrights(cards);
     if (rainyFourBrights && !fiveBrights && !fourBrights) yaku.push(rainyFourBrights);
 
-    // Three Brights (三光) - 6 points (3 bright cards, excluding rain man)
+    // Three Brights (三光) - 3 bright cards, excluding Rain Man
     const threeBrights = this.checkThreeBrights(cards);
     if (threeBrights && !fiveBrights && !fourBrights && !rainyFourBrights) {
       yaku.push(threeBrights);
     }
 
-    // Poetry Ribbons (赤短) - 6 points (3 red poetry ribbons)
+    // Poetry Ribbons (赤短) - 3 red poetry ribbons
     const poetryRibbons = this.checkPoetryRibbons(cards);
     if (poetryRibbons) yaku.push(poetryRibbons);
 
-    // Blue Ribbons (青短) - 6 points (3 blue ribbons)
+    // Blue Ribbons (青短) - 3 blue ribbons (stacks with Poetry Ribbons)
     const blueRibbons = this.checkBlueRibbons(cards);
     if (blueRibbons) yaku.push(blueRibbons);
 
-    // Ribbons (短冊) - 5 points (5 ribbon cards)
+    // Ribbons (短冊) - 5+ ribbon cards
     const ribbons = this.checkRibbons(cards);
     if (ribbons) yaku.push(ribbons);
 
-    // Boar-Deer-Butterfly (猪鹿蝶) - 6 points
+    // Boar-Deer-Butterfly (猪鹿蝶) - stacks with Animals
     const inoshikacho = this.checkInoShikaCho(cards);
     if (inoshikacho) yaku.push(inoshikacho);
 
-    // Animals (種) - 5 points (5 animal cards)
+    // Animals (種) - 5+ animal cards
     const animals = this.checkAnimals(cards);
     if (animals) yaku.push(animals);
 
-    // Chaff (カス) - 1 point (10 chaff cards)
+    // Chaff (カス) - 10+ chaff cards
     const chaff = this.checkChaff(cards);
     if (chaff) yaku.push(chaff);
 
-    // Viewing Sake (花見酒) - 3 points
+    // Viewing Sake (花見酒)
     const hanami = this.checkHanami(cards);
     if (hanami && this.shouldIncludeViewingYaku(hanami, yaku, gameOptions, 'viewingSakeMode')) {
       yaku.push(hanami);
     }
 
-    // Moon Viewing Sake (月見酒) - 3 points
+    // Moon Viewing Sake (月見酒)
     const tsukimi = this.checkTsukimi(cards);
     if (tsukimi && this.shouldIncludeViewingYaku(tsukimi, yaku, gameOptions, 'moonViewingSakeMode')) {
       yaku.push(tsukimi);
@@ -99,124 +179,107 @@ export class Yaku {
   }
 
   static checkFiveBrights(cards) {
-    const brights = cards.filter(c => c.type === CARD_TYPES.BRIGHT);
+    const brights = cards.filter(R.isBright);
     if (brights.length === 5) {
-      return { name: 'Five Brights', points: 15, cards: brights };
+      return { name: 'Five Brights', points: P.FIVE_BRIGHTS, cards: brights };
     }
     return null;
   }
 
   static checkFourBrights(cards) {
-    const brights = cards.filter(c => c.type === CARD_TYPES.BRIGHT);
-    // Rain Man is the November bright (Willow/Rain Man card)
-    const withoutRainMan = brights.filter(c => c.month !== 'November');
+    const withoutRainMan = cards.filter(R.isNonRainBright);
     if (withoutRainMan.length >= 4) {
-      return { name: 'Four Brights', points: 10, cards: withoutRainMan };
+      return { name: 'Four Brights', points: P.FOUR_BRIGHTS, cards: withoutRainMan };
     }
     return null;
   }
 
   static checkRainyFourBrights(cards) {
-    const brights = cards.filter(c => c.type === CARD_TYPES.BRIGHT);
-    // Rain Man is the November bright (Willow/Rain Man card)
-    const hasRainMan = brights.some(c => c.month === 'November');
-    if (brights.length === 4 && hasRainMan) {
-      return { name: 'Rainy Four Brights', points: 8, cards: brights };
+    const brights = cards.filter(R.isBright);
+    if (brights.length === 4 && brights.some(R.isRainMan)) {
+      return { name: 'Rainy Four Brights', points: P.RAINY_FOUR_BRIGHTS, cards: brights };
     }
     return null;
   }
 
   static checkThreeBrights(cards) {
-    const brights = cards.filter(c => c.type === CARD_TYPES.BRIGHT);
-    // Rain Man is the November bright (Willow/Rain Man card)
-    const withoutRainMan = brights.filter(c => c.month !== 'November');
+    const withoutRainMan = cards.filter(R.isNonRainBright);
     if (withoutRainMan.length >= 3) {
-      return { name: 'Three Brights', points: 6, cards: withoutRainMan.slice(0, 3) };
+      return { name: 'Three Brights', points: P.THREE_BRIGHTS, cards: withoutRainMan.slice(0, 3) };
     }
     return null;
   }
 
   static checkPoetryRibbons(cards) {
-    // Poetry ribbons are the red ribbons from January, February, March
-    const poetryRibbons = cards.filter(c =>
-      c.type === CARD_TYPES.RIBBON &&
-      c.ribbonColor === 'red' &&
-      ['January', 'February', 'March'].includes(c.month)
-    );
+    const poetryRibbons = cards.filter(R.isPoetryRibbon);
     if (poetryRibbons.length >= 3) {
-      return { name: 'Poetry Ribbons', points: 6, cards: poetryRibbons.slice(0, 3) };
+      return { name: 'Poetry Ribbons', points: P.POETRY_RIBBONS, cards: poetryRibbons.slice(0, 3) };
     }
     return null;
   }
 
   static checkBlueRibbons(cards) {
-    const blueRibbons = cards.filter(c =>
-      c.type === CARD_TYPES.RIBBON &&
-      c.ribbonColor === 'blue'
-    );
+    const blueRibbons = cards.filter(R.isBlueRibbon);
     if (blueRibbons.length >= 3) {
-      return { name: 'Blue Ribbons', points: 6, cards: blueRibbons.slice(0, 3) };
+      return { name: 'Blue Ribbons', points: P.BLUE_RIBBONS, cards: blueRibbons.slice(0, 3) };
     }
     return null;
   }
 
   static checkRibbons(cards) {
-    const ribbons = cards.filter(c => c.type === CARD_TYPES.RIBBON);
-    if (ribbons.length >= 5) {
-      const points = 5 + (ribbons.length - 5); // +1 for each additional ribbon
+    const ribbons = cards.filter(R.isRibbon);
+    if (ribbons.length >= YAKU_MIN_CARDS.RIBBONS) {
+      const points = P.RIBBONS_BASE + (ribbons.length - YAKU_MIN_CARDS.RIBBONS);
       return { name: `Ribbons (${ribbons.length})`, points, cards: ribbons };
     }
     return null;
   }
 
   static checkInoShikaCho(cards) {
-    // Boar = July animal, Deer = October animal, Butterflies = June animal
-    const boar = cards.find(c => c.month === 'July' && c.type === CARD_TYPES.ANIMAL);
-    const deer = cards.find(c => c.month === 'October' && c.type === CARD_TYPES.ANIMAL);
-    const butterflies = cards.find(c => c.month === 'June' && c.type === CARD_TYPES.ANIMAL);
+    const boar = cards.find(R.isBoar);
+    const deer = cards.find(R.isDeer);
+    const butterflies = cards.find(R.isButterflies);
 
     if (boar && deer && butterflies) {
-      return { name: 'Boar-Deer-Butterfly', points: 6, cards: [boar, deer, butterflies] };
+      return { name: 'Boar-Deer-Butterfly', points: P.BOAR_DEER_BUTTERFLY, cards: [boar, deer, butterflies] };
     }
     return null;
   }
 
   static checkAnimals(cards) {
-    const animals = cards.filter(c => c.type === CARD_TYPES.ANIMAL);
-    if (animals.length >= 5) {
-      const points = 5 + (animals.length - 5); // +1 for each additional animal
+    const animals = cards.filter(R.isAnimal);
+    if (animals.length >= YAKU_MIN_CARDS.ANIMALS) {
+      const points = P.ANIMALS_BASE + (animals.length - YAKU_MIN_CARDS.ANIMALS);
       return { name: `Animals (${animals.length})`, points, cards: animals };
     }
     return null;
   }
 
   static checkChaff(cards) {
-    const chaff = cards.filter(c => c.type === CARD_TYPES.CHAFF);
-    if (chaff.length >= 10) {
-      const points = 1 + (chaff.length - 10); // +1 for each additional chaff
+    const chaff = cards.filter(R.isChaff);
+    if (chaff.length >= YAKU_MIN_CARDS.CHAFF) {
+      const points = P.CHAFF_BASE + (chaff.length - YAKU_MIN_CARDS.CHAFF);
       return { name: `Chaff (${chaff.length})`, points, cards: chaff };
     }
     return null;
   }
 
   static checkHanami(cards) {
-    // Curtain = March bright, Sake Cup = September animal
-    const curtain = cards.find(c => c.month === 'March' && c.type === CARD_TYPES.BRIGHT);
-    const sakeCup = cards.find(c => c.month === 'September' && c.type === CARD_TYPES.ANIMAL);
+    const curtain = cards.find(R.isCurtain);
+    const sakeCup = cards.find(R.isSakeCup);
 
     if (curtain && sakeCup) {
-      return { name: 'Viewing Sake', points: 3, cards: [curtain, sakeCup] };
+      return { name: 'Viewing Sake', points: P.VIEWING_SAKE, cards: [curtain, sakeCup] };
     }
     return null;
   }
 
   static checkTsukimi(cards) {
-    // Moon = August bright, Sake Cup = September animal
-    const moon = cards.find(c => c.month === 'August' && c.type === CARD_TYPES.BRIGHT);
-    const sakeCup = cards.find(c => c.month === 'September' && c.type === CARD_TYPES.ANIMAL);
+    const moon = cards.find(R.isMoon);
+    const sakeCup = cards.find(R.isSakeCup);
 
     if (moon && sakeCup) {
-      return { name: 'Moon Viewing Sake', points: 3, cards: [moon, sakeCup] };
+      return { name: 'Moon Viewing Sake', points: P.MOON_VIEWING_SAKE, cards: [moon, sakeCup] };
     }
     return null;
   }

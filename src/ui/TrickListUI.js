@@ -4,6 +4,7 @@
  */
 
 import { HANAFUDA_DECK } from '../data/cards.js';
+import { KOIKOI_YAKU_TABLE } from '../game/Yaku.js';
 
 export class TrickListUI {
   constructor(cardRenderer) {
@@ -77,24 +78,14 @@ export class TrickListUI {
   }
 
   /**
-   * Get complete Koi-Koi yaku definitions
-   * Card names drawn from HANAFUDA_DECK in cards.js for consistency
+   * Get Koi-Koi yaku definitions from the scoring table in Yaku.js,
+   * with card lists derived from HANAFUDA_DECK
    */
   getKoikoiYaku() {
-    return [
-      { name: 'Five Brights', points: 15, type: 'brights', description: 'Crane + Curtain + Moon + Rain man + Phoenix', cards: [1, 9, 29, 41, 45] },
-      { name: 'Four Brights', points: 8, type: 'brights', description: 'Crane + Curtain + Moon + Phoenix (no Rain man)', cards: [1, 9, 29, 45] },
-      { name: 'Rainy Four', points: 7, type: 'brights', description: 'Rain man + any 3 of: Crane, Curtain, Moon, Phoenix', cards: [1, 9, 29, 41] },
-      { name: 'Three Brights', points: 6, type: 'brights', description: 'Any 3 of: Crane, Curtain, Moon, Rain man, Phoenix', cards: [1, 9, 29] },
-      { name: 'Poetry Ribbons', points: 5, type: 'ribbons', description: 'Red ribbons: Jan + Feb + Mar (+1 per extra)', cards: [2, 6, 10] },
-      { name: 'Blue Ribbons', points: 5, type: 'ribbons', description: 'Blue ribbons: Jun + Sep + Oct (+1 per extra)', cards: [22, 34, 38] },
-      { name: 'Boar-Deer-Butterfly', points: 5, type: 'animals', description: 'Boar + Deer + Butterflies', cards: [25, 37, 21] },
-      { name: 'Ribbons (5+)', points: '5+', type: 'ribbons', description: 'Any 5+ ribbon cards (+1 per extra)', cards: [2, 6, 10, 14, 18, 22, 26, 34, 38, 43] },
-      { name: 'Animals (5+)', points: '5+', type: 'animals', description: 'Any 5+ animal cards (+1 per extra)', cards: [5, 13, 17, 21, 25, 30, 33, 37, 42] },
-      { name: 'Flower Viewing Sake', points: 5, type: 'special', description: 'Sake cup + Curtain', cards: [33, 9] },
-      { name: 'Moon Viewing Sake', points: 5, type: 'special', description: 'Sake cup + Moon', cards: [33, 29] },
-      { name: 'Chaff (10+)', points: '1+', type: 'chaff', description: 'Any 10+ chaff cards (+1 per extra)', cards: [3, 4, 7, 8, 11, 12, 15, 16, 19, 20, 23, 24, 27, 28, 31, 32, 35, 36, 39, 40, 44, 46, 47, 48] }
-    ];
+    return KOIKOI_YAKU_TABLE.map(({ eligible, ...yaku }) => ({
+      ...yaku,
+      cards: HANAFUDA_DECK.filter(eligible).map(c => c.id)
+    }));
   }
 
   /**

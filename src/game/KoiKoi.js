@@ -433,7 +433,7 @@ export class KoiKoi {
       // Standard single-card selection
       this.selectedCards = [{ id: card.id, owner }];
       this.phase = 'select_field';
-      this.message = 'Select a matching card from the field (or click again to place)';
+      this.message = this.getHandSelectionPrompt(card);
       return true;
     }
 
@@ -450,7 +450,7 @@ export class KoiKoi {
           }
         }
         this.selectedCards = [{ id: card.id, owner }];
-        this.message = 'Select a matching card from the field (or click again to place)';
+        this.message = this.getHandSelectionPrompt(card);
         return true;
       }
 
@@ -461,7 +461,7 @@ export class KoiKoi {
 
         if (matches.length > 0) {
           // Matches exist - cannot place on field, must match
-          this.message = 'You must match with a card on the field (matches available)';
+          this.message = `Can't place it while a match is on the field. ${this.getHandSelectionPrompt(handCard)}`;
           return false;
         }
 
@@ -507,6 +507,26 @@ export class KoiKoi {
     }
 
     return false;
+  }
+
+  /**
+   * Prompt for a selected hand card, based on how many field cards it matches.
+   * Never offers an action the rules will reject (#163).
+   */
+  getHandSelectionPrompt(handCard) {
+    const month = handCard.month;
+    const matchCount = this.field.filter(fc => this.cardsMatch(handCard, fc)).length;
+
+    switch (matchCount) {
+      case 0:
+        return `No ${month} cards on the field - click again (or drop on the field) to place it`;
+      case 1:
+        return `Select the ${month} card on the field to take it`;
+      case 2:
+        return `Two ${month} cards on the field - choose which one to take`;
+      default:
+        return `Three ${month} cards on the field - click any of them to capture all four`;
+    }
   }
 
   /**

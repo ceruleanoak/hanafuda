@@ -7,7 +7,7 @@
  */
 
 import { CARD_TYPES } from '../data/cards.js';
-import { Yaku } from './Yaku.js';
+import { Yaku, YAKU_POINTS as P } from './Yaku.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 
 export class AdvancedAI {
@@ -22,7 +22,7 @@ export class AdvancedAI {
 
     // Check each yaku type and determine threat level
 
-    // Brights threat (high value: 6-15 points)
+    // Brights threat (highest-value yaku)
     const brights = capturedCards.filter(c => c.type === CARD_TYPES.BRIGHT);
     const opponentBrights = opponentCards.filter(c => c.type === CARD_TYPES.BRIGHT);
     if (brights.length >= 2) {
@@ -31,16 +31,16 @@ export class AdvancedAI {
       const remaining = 5 - brights.length - opponentBrights.length;
 
       let targetYaku = 'Three Brights';
-      let points = 6;
+      let points = P.THREE_BRIGHTS;
       let needed = 3 - brights.length;
 
       if (brights.length === 4) {
         targetYaku = hasRainMan ? 'Rainy Four Brights' : 'Four Brights';
-        points = hasRainMan ? 8 : 10;
+        points = hasRainMan ? P.RAINY_FOUR_BRIGHTS : P.FOUR_BRIGHTS;
         needed = 1;
       } else if (brights.length === 3) {
         targetYaku = hasRainMan ? 'Rainy Four Brights' : 'Four Brights';
-        points = hasRainMan ? 8 : 10;
+        points = hasRainMan ? P.RAINY_FOUR_BRIGHTS : P.FOUR_BRIGHTS;
         needed = 1;
       }
 
@@ -57,7 +57,7 @@ export class AdvancedAI {
       }
     }
 
-    // Poetry Ribbons threat (6 points)
+    // Poetry Ribbons threat
     const poetryRibbons = capturedCards.filter(c =>
       c.type === CARD_TYPES.RIBBON &&
       c.name.includes('poetry') &&
@@ -78,14 +78,14 @@ export class AdvancedAI {
           name: 'Poetry Ribbons',
           current: poetryRibbons.length,
           needed: needed,
-          points: 6,
-          priority: 6 * (1 / needed),
+          points: P.POETRY_RIBBONS,
+          priority: P.POETRY_RIBBONS * (1 / needed),
           cards: poetryRibbons
         });
       }
     }
 
-    // Blue Ribbons threat (6 points)
+    // Blue Ribbons threat
     const blueRibbons = capturedCards.filter(c =>
       c.type === CARD_TYPES.RIBBON &&
       c.ribbonColor === 'blue'
@@ -104,14 +104,14 @@ export class AdvancedAI {
           name: 'Blue Ribbons',
           current: blueRibbons.length,
           needed: needed,
-          points: 6,
-          priority: 6 * (1 / needed),
+          points: P.BLUE_RIBBONS,
+          priority: P.BLUE_RIBBONS * (1 / needed),
           cards: blueRibbons
         });
       }
     }
 
-    // Boar-Deer-Butterfly threat (6 points)
+    // Boar-Deer-Butterfly threat
     const boar = capturedCards.find(c => c.name.includes('boar'));
     const deer = capturedCards.find(c => c.name.includes('deer'));
     const butterflies = capturedCards.find(c => c.name.includes('butterflies'));
@@ -131,8 +131,8 @@ export class AdvancedAI {
           name: 'Boar-Deer-Butterfly',
           current: inoShikaChoCount,
           needed: needed,
-          points: 6,
-          priority: 6 * (1 / needed),
+          points: P.BOAR_DEER_BUTTERFLY,
+          priority: P.BOAR_DEER_BUTTERFLY * (1 / needed),
           cards: [boar, deer, butterflies].filter(Boolean),
           missingCards: {
             boar: !boar,
@@ -143,7 +143,7 @@ export class AdvancedAI {
       }
     }
 
-    // Ribbons threat (5+ points)
+    // Ribbons threat
     const ribbons = capturedCards.filter(c => c.type === CARD_TYPES.RIBBON);
     if (ribbons.length >= 4) {
       const opponentRibbons = opponentCards.filter(c => c.type === CARD_TYPES.RIBBON).length;
@@ -156,14 +156,14 @@ export class AdvancedAI {
           name: 'Ribbons',
           current: ribbons.length,
           needed: needed,
-          points: 5,
-          priority: 5 * (1 / needed),
+          points: P.RIBBONS_BASE,
+          priority: P.RIBBONS_BASE * (1 / needed),
           cards: ribbons
         });
       }
     }
 
-    // Animals threat (5+ points)
+    // Animals threat
     const animals = capturedCards.filter(c => c.type === CARD_TYPES.ANIMAL);
     if (animals.length >= 4) {
       const opponentAnimals = opponentCards.filter(c => c.type === CARD_TYPES.ANIMAL).length;
@@ -176,8 +176,8 @@ export class AdvancedAI {
           name: 'Animals',
           current: animals.length,
           needed: needed,
-          points: 5,
-          priority: 5 * (1 / needed),
+          points: P.ANIMALS_BASE,
+          priority: P.ANIMALS_BASE * (1 / needed),
           cards: animals
         });
       }
@@ -205,7 +205,7 @@ export class AdvancedAI {
       }
     }
 
-    // Viewing Sake threats (3 points each)
+    // Viewing Sake threats
     const curtain = capturedCards.find(c => c.name.includes('curtain'));
     const moon = capturedCards.find(c => c.name.includes('moon'));
     const sakeCup = capturedCards.find(c => c.name.includes('sake cup'));
@@ -218,8 +218,8 @@ export class AdvancedAI {
           name: curtain ? 'Viewing Sake' : 'Moon Viewing Sake',
           current: 1,
           needed: 1,
-          points: 3,
-          priority: 3,
+          points: P.VIEWING_SAKE,
+          priority: P.VIEWING_SAKE,
           cards: [curtain || moon].filter(Boolean),
           missingCards: { sakeCup: true }
         });
@@ -238,8 +238,8 @@ export class AdvancedAI {
           name: !aiHasCurtain ? 'Viewing Sake' : 'Moon Viewing Sake',
           current: 1,
           needed: 1,
-          points: 3,
-          priority: 3,
+          points: P.VIEWING_SAKE,
+          priority: P.VIEWING_SAKE,
           cards: [sakeCup],
           missingCards: {
             // Player is missing curtain/moon (we know both are absent from player's captures)
@@ -292,7 +292,8 @@ export class AdvancedAI {
       const hasRainMan = brights.some(c => c.name.includes('rain man')) ||
                         brightsOnField.some(c => c.name.includes('rain man')) ||
                         brightsInHand.some(c => c.name.includes('rain man'));
-      const points = totalAccessible >= 5 ? 15 : (totalAccessible >= 4 ? (hasRainMan ? 8 : 10) : 6);
+      const points = totalAccessible >= 5 ? P.FIVE_BRIGHTS
+        : (totalAccessible >= 4 ? (hasRainMan ? P.RAINY_FOUR_BRIGHTS : P.FOUR_BRIGHTS) : P.THREE_BRIGHTS);
 
       opportunities.push({
         type: 'brights',
@@ -328,8 +329,8 @@ export class AdvancedAI {
           name: 'Boar-Deer-Butterfly',
           current: inoShikaChoCount,
           accessible: totalInoShikaCho,
-          points: 6,
-          priority: 6 * (inoShikaChoCount / 3),
+          points: P.BOAR_DEER_BUTTERFLY,
+          priority: P.BOAR_DEER_BUTTERFLY * (inoShikaChoCount / 3),
           canMatch: field.some(f =>
             (f.name.includes('boar') || f.name.includes('deer') || f.name.includes('butterflies')) &&
             hand.some(h => h.month === f.month)
@@ -356,8 +357,8 @@ export class AdvancedAI {
         name: 'Poetry Ribbons',
         current: poetry.length,
         accessible: totalPoetry,
-        points: 6,
-        priority: 6 * (poetry.length / 3),
+        points: P.POETRY_RIBBONS,
+        priority: P.POETRY_RIBBONS * (poetry.length / 3),
         canMatch: poetryOnField.some(pf => hand.some(h => h.month === pf.month))
       });
     }
@@ -374,8 +375,8 @@ export class AdvancedAI {
         name: 'Blue Ribbons',
         current: blue.length,
         accessible: totalBlue,
-        points: 6,
-        priority: 6 * (blue.length / 3),
+        points: P.BLUE_RIBBONS,
+        priority: P.BLUE_RIBBONS * (blue.length / 3),
         canMatch: blueOnField.some(bf => hand.some(h => h.month === bf.month))
       });
     }
@@ -384,7 +385,7 @@ export class AdvancedAI {
     const ribbons = captured.filter(c => c.type === CARD_TYPES.RIBBON);
     if (ribbons.length >= 3) {
       const ribbonsOnField = field.filter(c => c.type === CARD_TYPES.RIBBON);
-      const basePoints = 5 + Math.max(0, ribbons.length - 5);
+      const basePoints = P.RIBBONS_BASE + Math.max(0, ribbons.length - 5);
 
       opportunities.push({
         type: 'ribbons',
@@ -401,7 +402,7 @@ export class AdvancedAI {
     const animals = captured.filter(c => c.type === CARD_TYPES.ANIMAL);
     if (animals.length >= 3) {
       const animalsOnField = field.filter(c => c.type === CARD_TYPES.ANIMAL);
-      const basePoints = 5 + Math.max(0, animals.length - 5);
+      const basePoints = P.ANIMALS_BASE + Math.max(0, animals.length - 5);
 
       opportunities.push({
         type: 'animals',
