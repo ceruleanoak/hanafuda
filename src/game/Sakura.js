@@ -15,7 +15,6 @@
 
 import { Deck } from './Deck.js';
 import { SakuraYaku } from './SakuraYaku.js';
-import { CARD_TYPES } from '../data/cards.js';
 import { cardValue } from '../data/cardValues.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 

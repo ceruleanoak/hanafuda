@@ -270,7 +270,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Animal Pairs (1 kan per pair, max 3 kan)
+   * Animal Pairs (DEKIYAKU_POINTS.ANIMAL_PAIR per pair, max 3 pairs)
    * Each pair of Animal cards captured = 1 kan, maximum 3 pairs
    */
   static checkAnimalPairs(captured) {
