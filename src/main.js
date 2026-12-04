@@ -19,6 +19,8 @@ import { CARD_BACKS, getSelectedCardBack, setSelectedCardBack } from './data/car
 import { HANAFUDA_DECK } from './data/cards.js';
 import { ShopUI } from './ui/ShopUI.js';
 import { TrickListUI } from './ui/TrickListUI.js';
+import { HeaderMenu } from './ui/HeaderMenu.js';
+import { buildHeaderMenuItems, isDebugEnabled } from './ui/headerMenuItems.js';
 import { GameStateValidator } from './utils/GameStateValidator.js';
 import { LayoutManager } from './utils/LayoutManager.js';
 
@@ -44,12 +46,6 @@ class Game {
     this.instructionsElement = document.getElementById('instructions');
     this.scoreDisplayElement = document.getElementById('score-display');
     this.scoreContainer = document.getElementById('score');
-    this.newGameButton = document.getElementById('new-game-btn');
-    this.helpButton = document.getElementById('help-btn');
-    this.variationsButton = document.getElementById('variations-btn');
-    this.cardBackButton = document.getElementById('card-back-btn');
-    this.optionsButton = document.getElementById('options-btn');
-    this.animationTesterButton = document.getElementById('animation-tester-btn');
     this.roundModal = document.getElementById('round-modal');
     this.variationsModal = document.getElementById('variations-modal');
     this.cardBackModal = document.getElementById('card-back-modal');
@@ -282,14 +278,6 @@ class Game {
       // Position trick list button at slot 0
       this.updateTrickListButtonPosition();
 
-      // Initialize help button state
-      if (this.helpMode) {
-        this.helpButton.classList.add('active');
-      }
-
-      // Initialize variations button state
-      this.updateVariationsButtonState();
-
       // Restore game mode select dropdown value from localStorage
       this.gameModeSelect.value = this.currentGameMode;
 
@@ -350,23 +338,12 @@ class Game {
     // Game mode selector
     this.gameModeSelect.addEventListener('change', (e) => this.switchGameMode(e.target.value));
 
-    // New game button
-    this.newGameButton.addEventListener('click', () => this.showRoundModal());
-
-    // Help button
-    this.helpButton.addEventListener('click', () => this.toggleHelpMode());
-
-    // Variations button
-    this.variationsButton.addEventListener('click', () => this.toggleVariationsModal());
-
-    // Card back button
-    this.cardBackButton.addEventListener('click', () => this.showCardBackModal());
-
-    // Options button
-    this.optionsButton.addEventListener('click', () => this.showOptionsModal());
-
-    // Animation tester button
-    this.animationTesterButton.addEventListener('click', () => this.showAnimationTester());
+    // Header ☰ menu (#167)
+    this.headerMenu = new HeaderMenu({
+      button: document.getElementById('menu-btn'),
+      panel: document.getElementById('header-menu'),
+      items: buildHeaderMenuItems(this, { debug: isDebugEnabled() })
+    });
 
     // Trick list button
     const trickListBtn = document.getElementById('trick-list-btn');
@@ -437,24 +414,6 @@ class Game {
     // Card back modal buttons
     document.getElementById('card-back-close').addEventListener('click', () => this.hideCardBackModal());
 
-    // Variations checkbox - live toggle
-    document.getElementById('bomb-variation-enabled').addEventListener('change', (e) => {
-      this.gameOptions.set('bombVariationEnabled', e.target.checked);
-      this.game.updateOptions(this.gameOptions);
-      this.updateVariationsButtonState();
-
-      // Reset game when variation is toggled
-      if (confirm('Changing variations will reset the current game. Continue?')) {
-        this.showRoundModal();
-      } else {
-        // Revert the change
-        e.target.checked = !e.target.checked;
-        this.gameOptions.set('bombVariationEnabled', e.target.checked);
-        this.game.updateOptions(this.gameOptions);
-        this.updateVariationsButtonState();
-      }
-    });
-
     // Sakura variations
     const sakuraVariations = ['chitsiobiki', 'victory-scoring', 'basa-chu', 'both-players-score', 'oibana'];
     sakuraVariations.forEach(variationId => {
@@ -467,7 +426,6 @@ class Game {
 
           this.gameOptions.set(optionKey, e.target.checked);
           this.game.updateOptions(this.gameOptions);
-          this.updateVariationsButtonState();
 
           // Reset game when variation is toggled
           if (confirm('Changing variations will reset the current game. Continue?')) {
@@ -477,7 +435,6 @@ class Game {
             e.target.checked = !e.target.checked;
             this.gameOptions.set(optionKey, e.target.checked);
             this.game.updateOptions(this.gameOptions);
-            this.updateVariationsButtonState();
           }
         });
       }
@@ -495,6 +452,7 @@ class Game {
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       if (e.key === 'n' || e.key === 'N') {
+        this.headerMenu.close({ restoreFocus: false });
         this.showRoundModal();
       } else if (e.key === 'h' || e.key === 'H') {
         this.toggleHelpMode();
@@ -892,14 +850,14 @@ class Game {
     this.updateTrickListButtonPosition();
   }
 
-  /** Show the header items the mode lists and hide the rest. Options is always shown. */
+  /** Show the header items the mode lists and hide the rest; refresh the ☰ menu for the mode. */
   applyHeaderItems(mode) {
     for (const [item, elementId] of Object.entries(HEADER_ITEMS)) {
       const shown = mode.headerItems.includes(item);
       const display = item === 'score' ? 'flex' : 'inline-block';
       document.getElementById(elementId).style.display = shown ? display : 'none';
     }
-    document.getElementById('options-btn').style.display = 'inline-block';
+    this.headerMenu.refresh();
   }
 
   handleMouseDown(event) {
@@ -1814,11 +1772,12 @@ class Game {
   }
 
   toggleHelpMode() {
-    this.helpButton.classList.toggle('active');
-    if (this.helpButton.classList.contains('active')) {
+    this.helpMode = !this.helpMode;
+    if (this.helpMode) {
       // Dismiss tutorial bubble when help is activated
       this.hideTutorial();
     }
+    this.headerMenu.refresh();
   }
 
   /**
@@ -1837,46 +1796,19 @@ class Game {
   }
 
   /**
-   * Toggle variations modal
-   */
-  toggleVariationsModal() {
-    if (this.variationsModal.classList.contains('show')) {
-      this.hideVariationsModal();
-    } else {
-      this.showVariationsModal();
-    }
-  }
-
-  /**
    * Show variations modal
    */
   showVariationsModal() {
     // Hide all other modals before showing this one
     this.hideAllModals();
 
-    // Populate current values
+    // Populate current values (only modes listing the 'variations' menu item open this)
     const options = this.gameOptions.getAll();
-    const isSakura = this.currentGameMode === 'sakura';
-
-    // Show/hide variations based on game mode
-    document.querySelectorAll('.koikoi-variation').forEach(el => {
-      el.style.display = isSakura ? 'none' : 'block';
-    });
-    document.querySelectorAll('.sakura-variation').forEach(el => {
-      el.style.display = isSakura ? 'block' : 'none';
-    });
-
-    // Populate Koi-Koi variations
-    document.getElementById('bomb-variation-enabled').checked = options.bombVariationEnabled;
-
-    // Populate Sakura variations
-    if (isSakura) {
-      document.getElementById('chitsiobiki-enabled').checked = options.chitsiobikiEnabled || false;
-      document.getElementById('victory-scoring-enabled').checked = options.victoryScoringEnabled || false;
-      document.getElementById('basa-chu-enabled').checked = options.basaChuEnabled || false;
-      document.getElementById('both-players-score-enabled').checked = options.bothPlayersScoreEnabled || false;
-      document.getElementById('oibana-enabled').checked = options.oibanaEnabled || false;
-    }
+    document.getElementById('chitsiobiki-enabled').checked = options.chitsiobikiEnabled || false;
+    document.getElementById('victory-scoring-enabled').checked = options.victoryScoringEnabled || false;
+    document.getElementById('basa-chu-enabled').checked = options.basaChuEnabled || false;
+    document.getElementById('both-players-score-enabled').checked = options.bothPlayersScoreEnabled || false;
+    document.getElementById('oibana-enabled').checked = options.oibanaEnabled || false;
 
     this.variationsModal.classList.add('show');
   }
@@ -2014,26 +1946,6 @@ class Game {
    */
   hideCardBackModal() {
     this.cardBackModal.classList.remove('show');
-  }
-
-  /**
-   * Update variations button state (active if any variation is enabled)
-   */
-  updateVariationsButtonState() {
-    const options = this.gameOptions.getAll();
-    const anyVariationEnabled =
-      options.bombVariationEnabled ||
-      options.chitsiobikiEnabled ||
-      options.victoryScoringEnabled ||
-      options.basaChuEnabled ||
-      options.bothPlayersScoreEnabled ||
-      options.oibanaEnabled;
-
-    if (anyVariationEnabled) {
-      this.variationsButton.classList.add('active');
-    } else {
-      this.variationsButton.classList.remove('active');
-    }
   }
 
   /**
@@ -3591,7 +3503,7 @@ class Game {
         // Render
         try {
           const renderOptions = {
-            helpMode: this.helpButton.classList.contains('active'),
+            helpMode: Boolean(this.helpMode),
             hoverX: this.hoverX,
             hoverY: this.hoverY,
             isModalVisible: this.koikoiModal.classList.contains('show') && !this.isDecisionModalVisible,

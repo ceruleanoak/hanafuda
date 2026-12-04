@@ -14,11 +14,19 @@ import { MatchGame } from '../game/MatchGame.js';
 import { KoiKoiShop } from '../game/KoiKoiShop.js';
 import { enterMatchMode } from './matchMode.js';
 
-/** Header items a mode can show, mapped to their element ids. Options is always shown. */
+/** Header items a mode can show, mapped to their element ids. */
 export const HEADER_ITEMS = Object.freeze({
   score: 'score',
-  variations: 'variations-btn',
   trickList: 'trick-list-btn'
+});
+
+/**
+ * Mode-specific ☰ menu items (src/ui/headerMenuItems.js). Global items
+ * (Help, Card Back, Options, New Game) are always in the menu.
+ */
+export const MENU_ITEMS = Object.freeze({
+  bombRule: 'bombRule',
+  variations: 'variations'
 });
 
 /**
@@ -42,6 +50,7 @@ export const SETUP_STEPS = Object.freeze({
  * @property {(options: object) => object} createGame - builds the game instance
  * @property {(game: object, ctx: StartContext) => void} start - starts a new game
  * @property {Array<keyof HEADER_ITEMS>} headerItems - header items to show
+ * @property {Array<keyof MENU_ITEMS>} menuItems - mode-specific ☰ menu items
  * @property {string} setup - one of SETUP_STEPS
  * @property {string} instructions - instructions line under the board
  * @property {boolean} [showsWinCondition] - keep the bonus-chance display when entering
@@ -61,7 +70,8 @@ const MODES = [
     label: 'Koi Koi',
     createGame: (options) => new KoiKoi(options),
     start: (game, { rounds }) => game.startNewGame(rounds),
-    headerItems: ['score', 'variations', 'trickList'],
+    headerItems: ['score', 'trickList'],
+    menuItems: ['bombRule'],
     setup: SETUP_STEPS.ROUNDS,
     instructions: 'Click cards to select them'
   },
@@ -71,6 +81,7 @@ const MODES = [
     createGame: (options) => new Sakura(options),
     start: (game, { rounds, playerCount }) => game.startNewGame(rounds || 6, playerCount || 2),
     headerItems: ['score', 'trickList'],
+    menuItems: ['variations'],
     setup: SETUP_STEPS.PLAYERS_THEN_ROUNDS,
     instructions: 'Sakura (Hawaiian Hanafuda) - Click cards to select them'
   },
@@ -83,6 +94,7 @@ const MODES = [
       game.startGame(rounds || 6);
     },
     headerItems: ['score', 'trickList'],
+    menuItems: [],
     setup: SETUP_STEPS.ROUNDS,
     instructions: 'Hachi-Hachi (88) - 3-player game with Sage/Shoubu decisions'
   },
@@ -92,6 +104,7 @@ const MODES = [
     createGame: (options) => new MatchGame(options),
     start: (game, { viewport }) => game.startNewGame(false, viewport.width, viewport.height),
     headerItems: [],
+    menuItems: [],
     setup: SETUP_STEPS.MATCH_OPTIONS,
     instructions: 'Click cards to flip and find matching pairs!',
     enter: enterMatchMode
@@ -102,6 +115,7 @@ const MODES = [
     createGame: (options) => new KoiKoiShop(options),
     start: (game, { rounds }) => game.startNewGame(rounds),
     headerItems: ['trickList'],
+    menuItems: [],
     setup: SETUP_STEPS.SHOP,
     instructions: 'Achieve your bonus chance!',
     showsWinCondition: true

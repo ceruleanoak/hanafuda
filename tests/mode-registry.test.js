@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { listModes, getMode, DEFAULT_MODE_ID, HEADER_ITEMS, SETUP_STEPS } from '../src/modes/registry.js';
+import { listModes, getMode, DEFAULT_MODE_ID, HEADER_ITEMS, MENU_ITEMS, SETUP_STEPS } from '../src/modes/registry.js';
 import { GAME_EVENTS } from '../src/game/events.js';
 
 const options = { get: () => undefined };
@@ -41,6 +41,10 @@ for (const mode of listModes()) {
     assert.equal(typeof mode.instructions, 'string');
     for (const item of mode.headerItems) {
       assert.ok(Object.hasOwn(HEADER_ITEMS, item), `unknown header item ${item}`);
+    }
+    assert.ok(Array.isArray(mode.menuItems), 'menuItems is an array');
+    for (const item of mode.menuItems) {
+      assert.ok(Object.hasOwn(MENU_ITEMS, item), `unknown menu item ${item}`);
     }
     if (mode.enter !== undefined) assert.equal(typeof mode.enter, 'function');
   });
