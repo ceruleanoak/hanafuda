@@ -129,8 +129,8 @@ Each phase builds a seam, fixes its open bugs through that seam, and then turns 
 | 0 | This ratchet, CI, docs | – | all counters at baseline |
 | 1 | Koi-Koi rules core: per-seat state, `resolveScoring`, `afterCapture` pipeline | #175 | A5 (KoiKoi), A6 |
 | 2 | Shared rule data: card values, all yaku tables | #158 (other modes) | A4 |
-| 3 | Mode registry + event channel | – | A2, A3 |
-| 4 | UI shell: ☰ menu, help bar + copy, modals out of `main.js` | #167, #165, #169 | A8, A1 ratchet |
+| 3 | Mode registry + event channel | – | A2 ratchet (47 → 27), A3 |
+| 4 | UI shell: ☰ menu, help bar + copy, modals out of `main.js` | #167, #165, #169 | A2 → 0, A8, A1 ratchet |
 | 5 | Render contracts: `RENDER_LAYERS`, `Card3D.setLayer`, hold layer + shadows, `pile` layout | #174, #176 | A7 |
 | 6 | Input and animation sequences out of `main.js` | #162 | A1 ratchet |
 

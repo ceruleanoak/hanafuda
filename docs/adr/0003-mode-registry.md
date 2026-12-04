@@ -32,8 +32,8 @@ The mode list was also written out again in `index.html`. A new mode meant editi
 - `tests/mode-registry.test.js` is the contract test. Every registered mode must have a valid descriptor, and must build a game that exposes `on()` and `getState()` and starts headless through `start`.
 
 ## Consequences
-- **Adding a mode** means adding a descriptor and its game class. It needs no edits to `main.js` dispatch or `index.html`, and the contract test covers it automatically.
+- **Adding a mode** means adding a descriptor and its game class. It needs no edits to `main.js` dispatch or `index.html`, and the contract test covers it automatically. The one exception for now: a mode that emits its own round summary or decision events still needs its `.on(...)` wiring in the `main.js` constructor, until Phase 4 moves the modals into `src/ui/`.
 - **Changing the descriptor shape** is a contract change, so it needs an ADR.
-- `main.js` still has 28 mode conditionals (A2), in input handling, rendering, options and round summaries. Phase 4 (UI shell) moves those behind descriptor fields as the header menu, help bar and modals move into `src/ui/`. Fields are added only when a phase needs them.
+- `main.js` still has 27 mode conditionals (A2), in input handling, rendering, options and round summaries. Phase 4 (UI shell) moves those behind descriptor fields as the header menu, help bar and modals move into `src/ui/`. Fields are added only when a phase needs them.
 - Behaviour change: on first load, every mode now goes through `switchGameMode`. Koi-Koi already did the equivalent, and Sakura and Hachi-Hachi showed their setup step twice. The first game after a page load may now play the deal animation in every mode, as Koi-Koi already did.
 - Shop lists `trickList` among its header items. Its old `switchGameMode` branch hid the button, but `updateTrickListButtonPosition` then showed it again for every mode except Match. The descriptor now states what players actually saw, and that function reads `headerItems` instead of checking for `'match'`.
