@@ -52,17 +52,25 @@ for (const mode of listModes()) {
     assert.equal(typeof game.getState, 'function');
     assert.equal(typeof game.on(GAME_EVENTS.ROUND_SUMMARY, () => {}), 'function');
 
-    const playerCounts = [];
+    // Count calls to the game's own start methods, still running the real ones,
+    // so a descriptor whose start() does nothing fails.
+    let startCalls = 0;
+    for (const name of ['startNewGame', 'startGame']) {
+      if (typeof game[name] !== 'function') continue;
+      const real = game[name].bind(game);
+      game[name] = (...args) => { startCalls++; return real(...args); };
+    }
+
     mode.start(game, {
       rounds: 1,
       playerCount: 2,
       viewport: { width: 1280, height: 800 },
-      card3DManager: { setPlayerCount: (n) => playerCounts.push(n) }
+      card3DManager: { setPlayerCount: () => {} }
     });
 
+    assert.ok(startCalls > 0, `${mode.id}.start did not start the game`);
     const state = game.getState();
-    assert.equal(typeof state, 'object');
-    assert.ok(state !== null);
+    assert.ok(state.field.length > 0, `${mode.id} has no cards on the field after start`);
   });
 }
 
