@@ -15,7 +15,7 @@
 
 import { Deck } from './Deck.js';
 import { SakuraYaku } from './SakuraYaku.js';
-import { CARD_TYPES } from '../data/cards.js';
+import { cardValue } from '../data/cardValues.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 
 export class Sakura {
@@ -30,14 +30,6 @@ export class Sakura {
     this.totalRounds = 6; // Standard Sakura match is 6 rounds
     this.currentRound = 0;
     this.playerCount = 2; // Default to 2 players, can be set via startNewGame
-
-    // Card values in Sakura (different from Koi-Koi)
-    this.SAKURA_CARD_VALUES = {
-      [CARD_TYPES.BRIGHT]: 20,  // All brights = 20 points
-      [CARD_TYPES.RIBBON]: 10,  // All ribbons = 10 points (corrected from 5)
-      [CARD_TYPES.ANIMAL]: 5,   // All animals = 5 points (corrected from 1)
-      [CARD_TYPES.CHAFF]: 0     // All chaff = 0 points
-    };
 
     // Gaji (Lightning wild card) - November 4th card
     this.GAJI_CARD_ID = 44; // November - chaff
@@ -439,7 +431,7 @@ export class Sakura {
    * Get point value of a card in Sakura
    */
   getCardValue(card) {
-    return this.SAKURA_CARD_VALUES[card.type] || 0;
+    return cardValue(card, 'sakura');
   }
 
   /**
@@ -2178,9 +2170,8 @@ export class Sakura {
       let roundScore;
       let opponentPenalty = 0;
       if (this.variants.bothPlayersScore) {
-        // Both Players Score variant: Yaku awards bonus (50 per yaku)
-        const yakuBonus = this.players[i].yaku.length * 50;
-        roundScore = basePoints + yakuBonus;
+        // Both Players Score variant: each yaku awards its penalty value as a bonus
+        roundScore = basePoints + ownYakuPenalty;
       } else {
         // Standard Sakura: Only subtract opponent penalties (not teammates)
         // Get opponent indices (handles 2-player, 3-player, and 4-player team mode)

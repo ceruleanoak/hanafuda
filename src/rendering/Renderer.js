@@ -6,6 +6,7 @@ import { CardRenderer } from './CardRenderer.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { HANAFUDA_DECK } from '../data/cards.js';
 import { LayoutManager } from '../utils/LayoutManager.js';
+import { cardValue } from '../data/cardValues.js';
 
 export class Renderer {
   constructor(canvas) {
@@ -170,27 +171,7 @@ export class Renderer {
     // Determine if we should show point values (Sakura and Hachi-Hachi modes)
     const pointValueOptions = (gameState.isSakuraMode || gameState.isHachihachiMode) ? {
       enabled: true,
-      getValue: (card) => {
-        if (gameState.isSakuraMode) {
-          // Sakura point values
-          const SAKURA_VALUES = {
-            'bright': 20,  // All bright cards = 20 points
-            'ribbon': 10,  // All ribbon cards = 10 points
-            'animal': 5,   // All animal cards = 5 points
-            'chaff': 0     // All chaff cards = 0 points
-          };
-          return SAKURA_VALUES[card.type] || 0;
-        } else {
-          // Hachi-Hachi point values
-          const HACHIHACHI_VALUES = {
-            'bright': 20,  // All bright cards = 20 points
-            'ribbon': 5,   // All ribbon cards = 5 points
-            'animal': 10,  // All animal cards = 10 points
-            'chaff': 1     // All chaff cards = 1 point
-          };
-          return HACHIHACHI_VALUES[card.type] || 0;
-        }
-      }
+      getValue: (card) => cardValue(card, gameState.isSakuraMode ? 'sakura' : 'hachihachi')
     } : null;
 
     // Determine if we should show wild card effect (Sakura mode, Gaji card)

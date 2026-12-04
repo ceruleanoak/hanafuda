@@ -1,6 +1,30 @@
 import { debugLogger } from '../utils/DebugLogger.js';
 import { HANAFUDA_DECK, CARD_TYPES } from '../data/cards.js';
 
+/** Dekiyaku values in kan. The single source for scoring and the trick list. */
+export const DEKIYAKU_POINTS = Object.freeze({
+  FIVE_BRIGHTS: 12,
+  FOUR_BRIGHTS: 16,
+  THREE_BRIGHTS: 8,
+  SEVEN_RIBBONS: 10,
+  POETRY_RIBBONS: 5,
+  BLUE_RIBBONS: 7,
+  BOAR_DEER_BUTTERFLY: 7,
+  ANIMAL_PAIR: 1
+});
+
+/** Display table for the trick list: what each dekiyaku needs and is worth. */
+export const DEKIYAKU_TABLE = Object.freeze([
+  { name: 'Five Brights', points: DEKIYAKU_POINTS.FIVE_BRIGHTS, type: 'brights', description: 'All five brights', cards: [1, 9, 29, 41, 45] },
+  { name: 'Four Brights', points: DEKIYAKU_POINTS.FOUR_BRIGHTS, type: 'brights', description: 'Any four brights', cards: [1, 9, 29, 45] },
+  { name: 'Three Brights', points: DEKIYAKU_POINTS.THREE_BRIGHTS, type: 'brights', description: 'Any three brights', cards: [1, 9, 29] },
+  { name: 'Seven Ribbons', points: DEKIYAKU_POINTS.SEVEN_RIBBONS, type: 'ribbons', description: 'Any seven ribbons except Willow', cards: [2, 6, 10, 14, 18, 22, 26] },
+  { name: 'Poetry Ribbons', points: DEKIYAKU_POINTS.POETRY_RIBBONS, type: 'ribbons', description: 'Jan + Feb + Mar poetry ribbons', cards: [2, 6, 10] },
+  { name: 'Blue Ribbons', points: DEKIYAKU_POINTS.BLUE_RIBBONS, type: 'ribbons', description: 'Jun + Sep + Oct blue ribbons', cards: [22, 34, 38] },
+  { name: 'Boar, Deer, Butterflies', points: DEKIYAKU_POINTS.BOAR_DEER_BUTTERFLY, type: 'animals', description: 'Boar + Deer + Butterflies', cards: [25, 37, 21] },
+  { name: 'Animal Pairs', points: `${DEKIYAKU_POINTS.ANIMAL_PAIR} per pair (max 3)`, type: 'animals', description: 'Each pair of animals, up to three pairs', cards: [5, 13, 17, 21, 25, 30] }
+]);
+
 /**
  * Dekiyaku (Built Combinations) for Hachi-Hachi
  *
@@ -33,31 +57,31 @@ export class Dekiyaku {
     // Five, Four, and Three Brights are mutually exclusive (highest applies)
     if (fiveB) {
       dekiyaku.push(fiveB);
-      debugLogger.log('hachihachi', `✅ Found Five Brights (12 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Five Brights (${fiveB.value} kan)`);
     } else if (fourB) {
       dekiyaku.push(fourB);
-      debugLogger.log('hachihachi', `✅ Found Four Brights (16 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Four Brights (${fourB.value} kan)`);
     } else if (threeB) {
       dekiyaku.push(threeB);
-      debugLogger.log('hachihachi', `✅ Found Three Brights (8 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Three Brights (${threeB.value} kan)`);
     }
 
     // All others are cumulative
     if (sevenR) {
       dekiyaku.push(sevenR);
-      debugLogger.log('hachihachi', `✅ Found Seven Ribbons (10 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Seven Ribbons (${sevenR.value} kan)`);
     }
     if (poetryR) {
       dekiyaku.push(poetryR);
-      debugLogger.log('hachihachi', `✅ Found Poetry Ribbons (5 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Poetry Ribbons (${poetryR.value} kan)`);
     }
     if (blueR) {
       dekiyaku.push(blueR);
-      debugLogger.log('hachihachi', `✅ Found Blue Ribbons (7 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Blue Ribbons (${blueR.value} kan)`);
     }
     if (bdb) {
       dekiyaku.push(bdb);
-      debugLogger.log('hachihachi', `✅ Found Boar, Deer, Butterfly (7 kan)`);
+      debugLogger.log('hachihachi', `✅ Found Boar, Deer, Butterfly (${bdb.value} kan)`);
     }
     if (animalPairs) {
       dekiyaku.push(animalPairs);
@@ -81,7 +105,7 @@ export class Dekiyaku {
    */
 
   /**
-   * Five Brights (12 kan)
+   * Five Brights (DEKIYAKU_POINTS.FIVE_BRIGHTS)
    * Must have all 5 bright cards:
    * - Pine with Crane (Jan)
    * - Cherry Blossom with Curtain (Mar)
@@ -103,7 +127,7 @@ export class Dekiyaku {
       return {
         name: 'Five Brights',
         japName: 'Gokou',
-        value: 12,
+        value: DEKIYAKU_POINTS.FIVE_BRIGHTS,
         type: 'dekiyaku',
         cardsInvolved: cards
       };
@@ -112,7 +136,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Four Brights (10 kan)
+   * Four Brights (DEKIYAKU_POINTS.FOUR_BRIGHTS)
    * Must have 4 of the 5 bright cards (excluding Willow Rain Man typically,
    * but we check for any 4)
    */
@@ -135,7 +159,7 @@ export class Dekiyaku {
       return {
         name: 'Four Brights',
         japName: 'Shikou',
-        value: 16,
+        value: DEKIYAKU_POINTS.FOUR_BRIGHTS,
         type: 'dekiyaku',
         cardsInvolved: cards
       };
@@ -144,7 +168,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Seven Ribbons (10 kan)
+   * Seven Ribbons (DEKIYAKU_POINTS.SEVEN_RIBBONS)
    * Must have 7 ribbon cards (excluding Willow ribbon)
    * Some variants score +1 kan for each additional ribbon beyond 7
    */
@@ -155,8 +179,7 @@ export class Dekiyaku {
     );
 
     if (ribbons.length >= 7) {
-      // Base 10 kan, plus 1 per additional ribbon if desired
-      const value = 10; // For MVP, no bonus for extras
+      const value = DEKIYAKU_POINTS.SEVEN_RIBBONS; // no bonus for extras
 
       return {
         name: 'Seven Ribbons',
@@ -170,7 +193,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Poetry Ribbons (7 kan)
+   * Poetry Ribbons (DEKIYAKU_POINTS.POETRY_RIBBONS)
    * Must have all three red/poetry ribbons:
    * - Pine with Poetry Ribbon (Jan)
    * - Plum Blossom with Poetry Ribbon (Feb)
@@ -190,7 +213,7 @@ export class Dekiyaku {
       return {
         name: 'Poetry Ribbons',
         japName: 'Akatan',
-        value: 5,
+        value: DEKIYAKU_POINTS.POETRY_RIBBONS,
         type: 'dekiyaku',
         cardsInvolved: cards
       };
@@ -199,7 +222,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Blue Ribbons (7 kan)
+   * Blue Ribbons (DEKIYAKU_POINTS.BLUE_RIBBONS)
    * Must have all three blue ribbons:
    * - Peony with Blue Ribbon (Jun)
    * - Chrysanthemum with Blue Ribbon (Sep)
@@ -219,7 +242,7 @@ export class Dekiyaku {
       return {
         name: 'Blue Ribbons',
         japName: 'Aotan',
-        value: 7,
+        value: DEKIYAKU_POINTS.BLUE_RIBBONS,
         type: 'dekiyaku',
         cardsInvolved: cards
       };
@@ -228,7 +251,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Three Brights (8 kan)
+   * Three Brights (DEKIYAKU_POINTS.THREE_BRIGHTS)
    * Must have exactly 3 of the 5 bright cards
    */
   static checkThreeBrights(captured) {
@@ -238,7 +261,7 @@ export class Dekiyaku {
       return {
         name: 'Three Brights',
         japName: 'Sankou',
-        value: 8,
+        value: DEKIYAKU_POINTS.THREE_BRIGHTS,
         type: 'dekiyaku',
         cardsInvolved: brights
       };
@@ -247,7 +270,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Animal Pairs (1 kan per pair, max 3 kan)
+   * Animal Pairs (DEKIYAKU_POINTS.ANIMAL_PAIR per pair, max 3 pairs)
    * Each pair of Animal cards captured = 1 kan, maximum 3 pairs
    */
   static checkAnimalPairs(captured) {
@@ -258,7 +281,7 @@ export class Dekiyaku {
       return {
         name: `Animal Pairs (${pairs})`,
         japName: 'Tanezoro',
-        value: pairs,
+        value: pairs * DEKIYAKU_POINTS.ANIMAL_PAIR,
         type: 'dekiyaku',
         cardsInvolved: animals.slice(0, pairs * 2)
       };
@@ -267,7 +290,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Boar, Deer, Butterflies (7 kan)
+   * Boar, Deer, Butterflies (DEKIYAKU_POINTS.BOAR_DEER_BUTTERFLY)
    * Must have:
    * - Bush Clover with Boar (Jul)
    * - Maple with Deer (Oct)
@@ -283,7 +306,7 @@ export class Dekiyaku {
       return {
         name: 'Boar, Deer, Butterflies',
         japName: 'Inoshikachou',
-        value: 7,
+        value: DEKIYAKU_POINTS.BOAR_DEER_BUTTERFLY,
         type: 'dekiyaku',
         cardsInvolved: [
           this.getCardWithName(captured, 'boar', 'July'),
