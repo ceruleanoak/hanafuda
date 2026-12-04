@@ -5,6 +5,8 @@
 
 import { HANAFUDA_DECK } from '../data/cards.js';
 import { KOIKOI_YAKU_TABLE } from '../game/Yaku.js';
+import { SAKURA_YAKU_TABLE } from '../game/SakuraYaku.js';
+import { DEKIYAKU_TABLE } from '../game/Dekiyaku.js';
 
 export class TrickListUI {
   constructor(cardRenderer) {
@@ -89,90 +91,19 @@ export class TrickListUI {
   }
 
   /**
-   * Get Sakura yaku definitions
-   * 8 traditional yaku - each consists of exactly 3 cards
-   * Each yaku imposes a -50 point penalty on opponents
-   * Card names drawn from HANAFUDA_DECK in cards.js for consistency
+   * Sakura yaku from the scoring table in SakuraYaku.js
    */
   getSakuraYaku() {
-    return [
-      // Bright Yaku (2 Brights + 1 Animal each)
-      {
-        name: 'Drinking (Nomi)',
-        description: 'Curtain + Moon + Sake cup',
-        type: 'brights',
-        cards: [9, 29, 33],
-        points: '-50'
-      },
-      {
-        name: 'Spring (Omote)',
-        description: 'Crane + Bush warbler + Curtain',
-        type: 'brights',
-        cards: [1, 5, 9],
-        points: '-50'
-      },
-
-      // Ribbon Yaku (3 Ribbons each)
-      {
-        name: 'Red Ribbons (Akatan)',
-        description: 'Jan + Feb + Mar red ribbons',
-        type: 'ribbons',
-        cards: [2, 6, 10],
-        points: '-50'
-      },
-      {
-        name: 'Blue Ribbons (Aotan)',
-        description: 'Jun + Sep + Oct blue ribbons',
-        type: 'ribbons',
-        cards: [22, 34, 38],
-        points: '-50'
-      },
-      {
-        name: 'Grass Ribbons (Kusatan)',
-        description: 'Apr + May + Jul red ribbons',
-        type: 'ribbons',
-        cards: [14, 18, 26],
-        points: '-50'
-      },
-
-      // Animal Yaku (3 Animals each)
-      {
-        name: 'Animals A',
-        description: 'Butterflies + Sake cup + Deer',
-        type: 'animals',
-        cards: [21, 33, 37],
-        points: '-50'
-      },
-      {
-        name: 'Animals B',
-        description: 'Cuckoo + Bridge + Boar',
-        type: 'animals',
-        cards: [13, 17, 25],
-        points: '-50'
-      },
-      {
-        name: 'Boar-Geese-Deer (Ganbo)',
-        description: 'Boar + Geese + Deer',
-        type: 'animals',
-        cards: [25, 30, 37],
-        points: '-50'
-      }
-    ];
+    return SAKURA_YAKU_TABLE.map(({ displayName, description, type, cards, penalty }) => ({
+      name: displayName, description, type, cards, points: `-${penalty}`
+    }));
   }
 
   /**
-   * Get Hachi-Hachi dekiyaku definitions
-   * Card names drawn from HANAFUDA_DECK in cards.js for consistency
+   * Hachi-Hachi dekiyaku from the scoring table in Dekiyaku.js
    */
   getHachihachiYaku() {
-    return [
-      { name: 'Five Brights', points: 12, type: 'brights', description: 'Crane + Curtain + Moon + Rain man + Phoenix', cards: [1, 9, 29, 41, 45] },
-      { name: 'Four Brights', points: 10, type: 'brights', description: 'Crane + Curtain + Moon + Phoenix', cards: [1, 9, 29, 45] },
-      { name: 'Seven Ribbons', points: 10, type: 'ribbons', description: 'All red ribbons except November', cards: [2, 6, 10, 14, 18, 22, 26] },
-      { name: 'Poetry Ribbons', points: 7, type: 'ribbons', description: 'Jan + Feb + Mar red ribbons', cards: [2, 6, 10] },
-      { name: 'Blue Ribbons', points: 7, type: 'ribbons', description: 'Jun + Sep + Oct blue ribbons', cards: [22, 34, 38] },
-      { name: 'Boar-Deer-Butterfly', points: 7, type: 'animals', description: 'Boar + Deer + Butterflies', cards: [25, 37, 21] }
-    ];
+    return DEKIYAKU_TABLE;
   }
 
   /**

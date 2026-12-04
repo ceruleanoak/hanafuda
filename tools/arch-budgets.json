@@ -3,15 +3,15 @@
     "src/main.js": 177163,
     "src/game/KoiKoi.js": 54514,
     "src/game/KoiKoiShop.js": 34162,
-    "src/game/Sakura.js": 89324,
-    "src/game/HachiHachi.js": 76760,
+    "src/game/Sakura.js": 88957,
+    "src/game/HachiHachi.js": 76653,
     "src/game/MatchGame.js": 15390,
-    "src/rendering/Renderer.js": 57910
+    "src/rendering/Renderer.js": 57218
   },
   "patterns": {
     "A2-mode-conditionals": 47,
     "A3-dom-in-game": 4,
-    "A4-card-value-literals": 13,
+    "A4-card-value-literals": 0,
     "A5-seat-ternaries": 1,
     "A6-endround-calls": 11,
     "A6-multiplier-flags": 0,

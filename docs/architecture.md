@@ -86,7 +86,7 @@ Pattern budgets have no Path C. Never raise one: fix the code, or use a reviewed
 | New mode | a sixth game | playbook below + contract smoke test |
 | Contract change | event types, descriptor shape, seat state | short ADR in `docs/adr/NNNN-title.md` |
 
-Each PR does one class of change and links its issue. Claude opens PRs but never merges them.
+Each PR does one class of change and links its issue. Claude merges a PR only after CI is green and an independent review subagent (fresh context) has reviewed the diff and its blocking findings are fixed; the PR records the review outcome.
 
 ---
 

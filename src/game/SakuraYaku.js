@@ -6,73 +6,43 @@
  * In Sakura, yaku work differently than in Koi-Koi:
  * - Each yaku consists of exactly 3 cards
  * - Cards can count toward multiple yaku simultaneously
- * - Yaku don't add points - they subtract 50 points from each opponent
+ * - Yaku don't add points - they subtract SAKURA_YAKU_PENALTY from each opponent
  * - There are 8 traditional yaku
  */
 
 import { CARD_TYPES } from '../data/cards.js';
 
+/** Points each opponent loses when a yaku is completed. */
+export const SAKURA_YAKU_PENALTY = 50;
+
+/** The 8 Sakura yaku: one table for scoring and the trick list. */
+export const SAKURA_YAKU_TABLE = Object.freeze([
+  { key: 'DRINKING', name: 'Drinking', displayName: 'Drinking (Nomi)', description: 'Cherry Curtain + Susuki Moon + Chrysanthemum Cup', type: 'brights', cards: [9, 29, 33], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'SPRING', name: 'Spring', displayName: 'Spring (Omote Sugawara)', description: 'Pine Crane + Plum Warbler + Cherry Curtain', type: 'brights', cards: [1, 5, 9], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'AKATAN', name: 'Akatan', displayName: 'Akatan (Red Poetry Ribbons)', description: 'Red poetry ribbons from January, February, March', type: 'ribbons', cards: [2, 6, 10], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'AOTAN', name: 'Aotan', displayName: 'Aotan (Blue Ribbons)', description: 'Blue ribbons from June, September, October', type: 'ribbons', cards: [22, 34, 38], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'KUSATAN', name: 'Kusatan', displayName: 'Kusatan (Grass Ribbons)', description: 'Plain ribbons from April, May, July (excluding Willow)', type: 'ribbons', cards: [14, 18, 26], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'ANIMALS_A', name: 'Animals A', displayName: 'Animals A', description: 'Peony Butterfly + Chrysanthemum Cup + Maple Deer', type: 'animals', cards: [21, 33, 37], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'ANIMALS_B', name: 'Animals B', displayName: 'Animals B', description: 'Wisteria Cuckoo + Iris Bridge + Clover Boar', type: 'animals', cards: [13, 17, 25], penalty: SAKURA_YAKU_PENALTY },
+  { key: 'INOSHIKAGAN', name: 'Inoshikagan', displayName: 'Inoshikagan (Boar-Geese-Deer)', description: 'Clover Boar + Susuki Geese + Maple Deer', type: 'animals', cards: [25, 30, 37], penalty: SAKURA_YAKU_PENALTY }
+]);
+
 export class SakuraYaku {
   constructor() {
-    // Define all 8 Sakura yaku (matching official Hawaiian Sakura rules)
-    this.YAKU_DEFINITIONS = {
-      DRINKING: {
-        name: "Drinking",
-        displayName: "Drinking (Nomi)",
-        description: "Cherry Curtain + Susuki Moon + Chrysanthemum Cup",
-        penalty: 50,
-        check: (cards) => this.checkDrinking(cards)
-      },
-      SPRING: {
-        name: "Spring",
-        displayName: "Spring (Omote Sugawara)",
-        description: "Pine Crane + Plum Warbler + Cherry Curtain",
-        penalty: 50,
-        check: (cards) => this.checkSpring(cards)
-      },
-      AKATAN: {
-        name: "Akatan",
-        displayName: "Akatan (Red Poetry Ribbons)",
-        description: "Red poetry ribbons from January, February, March",
-        penalty: 50,
-        check: (cards) => this.checkAkatan(cards)
-      },
-      AOTAN: {
-        name: "Aotan",
-        displayName: "Aotan (Blue Ribbons)",
-        description: "Blue ribbons from June, September, October",
-        penalty: 50,
-        check: (cards) => this.checkAotan(cards)
-      },
-      KUSATAN: {
-        name: "Kusatan",
-        displayName: "Kusatan (Grass Ribbons)",
-        description: "Plain ribbons from April, May, July (excluding Willow)",
-        penalty: 50,
-        check: (cards) => this.checkKusatan(cards)
-      },
-      ANIMALS_A: {
-        name: "Animals A",
-        displayName: "Animals A",
-        description: "Peony Butterfly + Chrysanthemum Cup + Maple Deer",
-        penalty: 50,
-        check: (cards) => this.checkAnimalsA(cards)
-      },
-      ANIMALS_B: {
-        name: "Animals B",
-        displayName: "Animals B",
-        description: "Wisteria Cuckoo + Iris Bridge + Clover Boar",
-        penalty: 50,
-        check: (cards) => this.checkAnimalsB(cards)
-      },
-      INOSHIKAGAN: {
-        name: "Inoshikagan",
-        displayName: "Inoshikagan (Boar-Geese-Deer)",
-        description: "Clover Boar + Susuki Geese + Maple Deer",
-        penalty: 50,
-        check: (cards) => this.checkInoshikagan(cards)
-      }
+    const checks = {
+      DRINKING: (cards) => this.checkDrinking(cards),
+      SPRING: (cards) => this.checkSpring(cards),
+      AKATAN: (cards) => this.checkAkatan(cards),
+      AOTAN: (cards) => this.checkAotan(cards),
+      KUSATAN: (cards) => this.checkKusatan(cards),
+      ANIMALS_A: (cards) => this.checkAnimalsA(cards),
+      ANIMALS_B: (cards) => this.checkAnimalsB(cards),
+      INOSHIKAGAN: (cards) => this.checkInoshikagan(cards),
     };
+    this.YAKU_DEFINITIONS = {};
+    for (const { key, cards, type, ...def } of SAKURA_YAKU_TABLE) {
+      this.YAKU_DEFINITIONS[key] = { ...def, check: checks[key] };
+    }
   }
 
   /**

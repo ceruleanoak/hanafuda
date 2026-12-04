@@ -16,9 +16,7 @@ import { Teyaku } from './Teyaku.js';
 import { Dekiyaku } from './Dekiyaku.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { HANAFUDA_DECK } from '../data/cards.js';
-
-// Standard hanafuda card point values (single source of truth for this module)
-const CARD_VALUES = { 'bright': 20, 'animal': 10, 'ribbon': 5, 'chaff': 1 };
+import { cardValue } from '../data/cardValues.js';
 
 // Months (string names) whose bright cards trigger field multipliers
 // 2× (Large Field): January (Pine), March (Cherry Blossom), August (Moon)
@@ -1772,7 +1770,7 @@ export class HachiHachi {
         for (let i = 0; i < 3; i++) {
           const player = this.players[i];
           const cardPoints = player.captured.reduce((sum, card) => {
-            return sum + (CARD_VALUES[card.type] || 0);
+            return sum + cardValue(card, 'hachihachi');
           }, 0);
 
           // Par value scoring: (cardPoints - 88) × fieldMultiplier
@@ -1898,7 +1896,7 @@ export class HachiHachi {
         let parScore = 0;
         if (!hasAnyDekiyakuInRound) {
           const cardPoints = player.captured.reduce((sum, card) => {
-            return sum + (CARD_VALUES[card.type] || 0);
+            return sum + cardValue(card, 'hachihachi');
           }, 0);
           parScore = (cardPoints - this.PAR_VALUE) * this.fieldMultiplier;
         }
