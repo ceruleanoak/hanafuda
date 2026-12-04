@@ -19,13 +19,8 @@
       <div id="game-mode-selector">
         <h1><img src="./assets/graphics/hanafuda_logo.png" alt="Hanafuda Forever" class="header-logo"></h1>
         <span id="build-id" class="build-id" title="Build version"></span>
-        <select id="game-mode-select">
-          <option value="koikoi">Koi Koi</option>
-          <option value="sakura">Sakura (Hawaiian)</option>
-          <option value="hachihachi">Hachi-Hachi (88)</option>
-          <option value="match">Match Game</option>
-          <option value="shop">Koi Koi Shop</option>
-        </select>
+        <!-- Options are built from the mode registry (src/modes/registry.js) -->
+        <select id="game-mode-select"></select>
       </div>
       <div id="game-info">
         <div id="score" data-player-count="2" data-teams-mode="false">

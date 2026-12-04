@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { listModes, getMode, DEFAULT_MODE_ID, HEADER_ITEMS, SETUP_STEPS } from '../src/modes/registry.js';
+import { GAME_EVENTS } from '../src/game/events.js';
+
+const options = { get: () => undefined };
+const KNOWN_SETUPS = new Set(Object.values(SETUP_STEPS));
+
+test('mode ids are unique and the default mode is registered', () => {
+  const ids = listModes().map((mode) => mode.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.includes(DEFAULT_MODE_ID));
+});
+
+test('unknown or missing ids (stale localStorage) fall back to the default mode', () => {
+  assert.equal(getMode('no-such-mode').id, DEFAULT_MODE_ID);
+  assert.equal(getMode(null).id, DEFAULT_MODE_ID);
+  assert.equal(getMode('sakura').id, 'sakura');
+});
+
+test('descriptors are frozen', () => {
+  for (const mode of listModes()) assert.ok(Object.isFrozen(mode), mode.id);
+});
+
+test('index.html has no hard-coded mode list (the menu is built from the registry)', () => {
+  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+  const select = html.match(/<select id="game-mode-select">([\s\S]*?)<\/select>/);
+  assert.ok(select, 'game-mode-select exists');
+  assert.doesNotMatch(select[1], /<option/);
+});
+
+// Contract: every registered mode satisfies the same descriptor shape and starts headless.
+for (const mode of listModes()) {
+  test(`${mode.id}: descriptor shape is valid`, () => {
+    assert.equal(typeof mode.label, 'string');
+    assert.ok(mode.label.length > 0);
+    assert.equal(typeof mode.createGame, 'function');
+    assert.equal(typeof mode.start, 'function');
+    assert.ok(KNOWN_SETUPS.has(mode.setup), `unknown setup ${mode.setup}`);
+    assert.equal(typeof mode.instructions, 'string');
+    for (const item of mode.headerItems) {
+      assert.ok(Object.hasOwn(HEADER_ITEMS, item), `unknown header item ${item}`);
+    }
+    if (mode.enter !== undefined) assert.equal(typeof mode.enter, 'function');
+  });
+
+  test(`${mode.id}: createGame builds a game that speaks the event contract and starts`, (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    const game = mode.createGame(options);
+    assert.equal(typeof game.on, 'function');
+    assert.equal(typeof game.getState, 'function');
+    assert.equal(typeof game.on(GAME_EVENTS.ROUND_SUMMARY, () => {}), 'function');
+
+    const playerCounts = [];
+    mode.start(game, {
+      rounds: 1,
+      playerCount: 2,
+      viewport: { width: 1280, height: 800 },
+      card3DManager: { setPlayerCount: (n) => playerCounts.push(n) }
+    });
+
+    const state = game.getState();
+    assert.equal(typeof state, 'object');
+    assert.ok(state !== null);
+  });
+}
+
+test('hachihachi start sets three seats on the card manager', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const mode = getMode('hachihachi');
+  const counts = [];
+  mode.start(mode.createGame(options), {
+    rounds: 1,
+    viewport: { width: 1280, height: 800 },
+    card3DManager: { setPlayerCount: (n) => counts.push(n) }
+  });
+  assert.deepEqual(counts, [3]);
+});

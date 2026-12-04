@@ -1,0 +1,123 @@
+/**
+ * Mode registry (ADR 0003).
+ *
+ * One descriptor per game mode holds everything that differs between modes
+ * outside the rules: how to build and start the game, which header items
+ * show, the setup step, and the instructions line. main.js looks modes up
+ * here instead of branching on the mode id. Changing the descriptor shape is
+ * a contract change.
+ */
+import { KoiKoi } from '../game/KoiKoi.js';
+import { Sakura } from '../game/Sakura.js';
+import { HachiHachi } from '../game/HachiHachi.js';
+import { MatchGame } from '../game/MatchGame.js';
+import { KoiKoiShop } from '../game/KoiKoiShop.js';
+import { enterMatchMode } from './matchMode.js';
+
+/** Header items a mode can show, mapped to their element ids. Options is always shown. */
+export const HEADER_ITEMS = Object.freeze({
+  score: 'score',
+  variations: 'variations-btn',
+  trickList: 'trick-list-btn'
+});
+
+/**
+ * Setup step shown before a game starts.
+ * - rounds: round selection
+ * - playersThenRounds: player count, then round selection
+ * - shop: shop modal
+ * - matchOptions: match options modal
+ */
+export const SETUP_STEPS = Object.freeze({
+  ROUNDS: 'rounds',
+  PLAYERS_THEN_ROUNDS: 'playersThenRounds',
+  SHOP: 'shop',
+  MATCH_OPTIONS: 'matchOptions'
+});
+
+/**
+ * @typedef {object} ModeDescriptor
+ * @property {string} id - stored in localStorage and the mode <select>
+ * @property {string} label - mode <select> text
+ * @property {(options: object) => object} createGame - builds the game instance
+ * @property {(game: object, ctx: StartContext) => void} start - starts a new game
+ * @property {Array<keyof HEADER_ITEMS>} headerItems - header items to show
+ * @property {string} setup - one of SETUP_STEPS
+ * @property {string} instructions - instructions line under the board
+ * @property {boolean} [showsWinCondition] - keep the bonus-chance display when entering
+ * @property {(app: object) => void} [enter] - replaces the setup step when switching to this mode
+ *
+ * @typedef {object} StartContext
+ * @property {number} [rounds]
+ * @property {number} [playerCount]
+ * @property {{ width: number, height: number }} viewport
+ * @property {{ setPlayerCount(n: number): void }} card3DManager
+ */
+
+/** @type {ModeDescriptor[]} in mode-menu order */
+const MODES = [
+  {
+    id: 'koikoi',
+    label: 'Koi Koi',
+    createGame: (options) => new KoiKoi(options),
+    start: (game, { rounds }) => game.startNewGame(rounds),
+    headerItems: ['score', 'variations', 'trickList'],
+    setup: SETUP_STEPS.ROUNDS,
+    instructions: 'Click cards to select them'
+  },
+  {
+    id: 'sakura',
+    label: 'Sakura (Hawaiian)',
+    createGame: (options) => new Sakura(options),
+    start: (game, { rounds, playerCount }) => game.startNewGame(rounds || 6, playerCount || 2),
+    headerItems: ['score', 'trickList'],
+    setup: SETUP_STEPS.PLAYERS_THEN_ROUNDS,
+    instructions: 'Sakura (Hawaiian Hanafuda) - Click cards to select them'
+  },
+  {
+    id: 'hachihachi',
+    label: 'Hachi-Hachi (88)',
+    createGame: (options) => new HachiHachi(options),
+    start: (game, { rounds, card3DManager }) => {
+      card3DManager.setPlayerCount(3); // always 3 players
+      game.startGame(rounds || 6);
+    },
+    headerItems: ['score', 'trickList'],
+    setup: SETUP_STEPS.ROUNDS,
+    instructions: 'Hachi-Hachi (88) - 3-player game with Sage/Shoubu decisions'
+  },
+  {
+    id: 'match',
+    label: 'Match Game',
+    createGame: (options) => new MatchGame(options),
+    start: (game, { viewport }) => game.startNewGame(false, viewport.width, viewport.height),
+    headerItems: [],
+    setup: SETUP_STEPS.MATCH_OPTIONS,
+    instructions: 'Click cards to flip and find matching pairs!',
+    enter: enterMatchMode
+  },
+  {
+    id: 'shop',
+    label: 'Koi Koi Shop',
+    createGame: (options) => new KoiKoiShop(options),
+    start: (game, { rounds }) => game.startNewGame(rounds),
+    headerItems: ['trickList'],
+    setup: SETUP_STEPS.SHOP,
+    instructions: 'Achieve your bonus chance!',
+    showsWinCondition: true
+  }
+].map(Object.freeze);
+
+const BY_ID = new Map(MODES.map((mode) => [mode.id, mode]));
+
+export const DEFAULT_MODE_ID = 'koikoi';
+
+/** All descriptors, in mode-menu order. */
+export function listModes() {
+  return MODES;
+}
+
+/** Descriptor for an id; unknown ids (e.g. stale localStorage) fall back to the default mode. */
+export function getMode(id) {
+  return BY_ID.get(id) ?? BY_ID.get(DEFAULT_MODE_ID);
+}

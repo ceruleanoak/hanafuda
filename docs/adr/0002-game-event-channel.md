@@ -24,4 +24,5 @@ Each setter held a single handler, and the meaning of each argument depended on 
 ## Consequences
 - Adding or reshaping an event changes the contract, so it needs an ADR (`docs/architecture.md`, *Change classes*).
 - The UI may attach several listeners, for example the help bar in Phase 4 alongside the modals. With the old setters, each new handler replaced the previous one.
+- Control payloads (`TEYAKU_PAYMENT`'s `onContinue`) belong to one owner. Passive listeners must not call them, or play would start twice. Any `ROUND_SUMMARY` listener on Koi-Koi turns off its headless fallback.
 - Phase 3b (mode registry) can wire a mode's events from its descriptor without branching on the mode.
