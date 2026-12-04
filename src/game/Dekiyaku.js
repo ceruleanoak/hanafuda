@@ -105,7 +105,7 @@ export class Dekiyaku {
    */
 
   /**
-   * Five Brights (12 kan)
+   * Five Brights (DEKIYAKU_POINTS.FIVE_BRIGHTS)
    * Must have all 5 bright cards:
    * - Pine with Crane (Jan)
    * - Cherry Blossom with Curtain (Mar)
@@ -136,7 +136,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Four Brights (10 kan)
+   * Four Brights (DEKIYAKU_POINTS.FOUR_BRIGHTS)
    * Must have 4 of the 5 bright cards (excluding Willow Rain Man typically,
    * but we check for any 4)
    */
@@ -168,7 +168,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Seven Ribbons (10 kan)
+   * Seven Ribbons (DEKIYAKU_POINTS.SEVEN_RIBBONS)
    * Must have 7 ribbon cards (excluding Willow ribbon)
    * Some variants score +1 kan for each additional ribbon beyond 7
    */
@@ -194,7 +194,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Poetry Ribbons (7 kan)
+   * Poetry Ribbons (DEKIYAKU_POINTS.POETRY_RIBBONS)
    * Must have all three red/poetry ribbons:
    * - Pine with Poetry Ribbon (Jan)
    * - Plum Blossom with Poetry Ribbon (Feb)
@@ -223,7 +223,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Blue Ribbons (7 kan)
+   * Blue Ribbons (DEKIYAKU_POINTS.BLUE_RIBBONS)
    * Must have all three blue ribbons:
    * - Peony with Blue Ribbon (Jun)
    * - Chrysanthemum with Blue Ribbon (Sep)
@@ -252,7 +252,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Three Brights (8 kan)
+   * Three Brights (DEKIYAKU_POINTS.THREE_BRIGHTS)
    * Must have exactly 3 of the 5 bright cards
    */
   static checkThreeBrights(captured) {
@@ -291,7 +291,7 @@ export class Dekiyaku {
   }
 
   /**
-   * Boar, Deer, Butterflies (7 kan)
+   * Boar, Deer, Butterflies (DEKIYAKU_POINTS.BOAR_DEER_BUTTERFLY)
    * Must have:
    * - Bush Clover with Boar (Jul)
    * - Maple with Deer (Oct)
