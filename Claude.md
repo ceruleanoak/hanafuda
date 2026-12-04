@@ -310,10 +310,14 @@ Priority: If multiple bright cards are present, use the highest multiplier (4× 
 The multiplier is applied **during calculation** (value × multiplier), not after settlement. It affects teyaku payments, dekiyaku values, and card point differences equally.
 
 ### Dekiyaku (Captured Combinations)
-Scoring combinations formed by captured cards during play:
+Scoring combinations formed by captured cards during play (source of truth: `DEKIYAKU_POINTS` in `src/game/Dekiyaku.js`; only the highest brights yaku counts):
+- Five Brights: 12 kan
+- Four Brights: 10 kan
 - Three Brights: 8 kan
-- Four Brights: 16 kan (if available in deck)
+- Seven Ribbons: 10 kan
 - Poetry Ribbons: 5 kan
+- Blue Ribbons: 7 kan
+- Boar-Deer-Butterfly: 7 kan
 - Animal Pairs: 1 kan each (max 3 for total 3 kan)
 
 ### Par Value Scoring

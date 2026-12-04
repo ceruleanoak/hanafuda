@@ -28,13 +28,15 @@
 - [x] Teyaku display zones working (player0Teyaku, player1Teyaku, player2Teyaku)
 
 ### Dekiyaku (Captured Combinations) ✅
-- [x] Five Brights: 20 kan
-- [x] Four Brights: 16 kan
+Values come from `DEKIYAKU_POINTS` in `src/game/Dekiyaku.js`, which is the source of truth:
+- [x] Five Brights: 12 kan
+- [x] Four Brights: 10 kan
 - [x] Three Brights: 8 kan
+- [x] Seven Ribbons: 10 kan
 - [x] Poetry Ribbons: 5 kan
+- [x] Blue Ribbons: 7 kan
+- [x] Boar-Deer-Butterfly: 7 kan
 - [x] Animal Pairs: 1 kan each (max 3)
-- [x] Blue Ribbons: 4 kan
-- [x] Boar-Deer-Butterfly: 3 kan
 - [x] Dekiyaku detection implemented in Dekiyaku.js
 - [x] Dekiyaku ID-based detection (reliable)
 - [x] Dekiyaku scoring calculation

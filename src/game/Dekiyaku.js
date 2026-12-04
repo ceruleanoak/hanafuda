@@ -4,7 +4,7 @@ import { HANAFUDA_DECK, CARD_TYPES } from '../data/cards.js';
 /** Dekiyaku values in kan. The single source for scoring and the trick list. */
 export const DEKIYAKU_POINTS = Object.freeze({
   FIVE_BRIGHTS: 12,
-  FOUR_BRIGHTS: 16,
+  FOUR_BRIGHTS: 10,
   THREE_BRIGHTS: 8,
   SEVEN_RIBBONS: 10,
   POETRY_RIBBONS: 5,
