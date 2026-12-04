@@ -179,7 +179,6 @@ export class Dekiyaku {
     );
 
     if (ribbons.length >= 7) {
-      // Base 10 kan, plus 1 per additional ribbon if desired
       const value = DEKIYAKU_POINTS.SEVEN_RIBBONS; // no bonus for extras
 
       return {

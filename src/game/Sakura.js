@@ -32,7 +32,6 @@ export class Sakura {
     this.currentRound = 0;
     this.playerCount = 2; // Default to 2 players, can be set via startNewGame
 
-
     // Gaji (Lightning wild card) - November 4th card
     this.GAJI_CARD_ID = 44; // November - chaff
 
