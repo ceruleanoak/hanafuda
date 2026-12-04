@@ -41,7 +41,7 @@ export function buildHeaderMenuItems(app, { debug, confirmFn } = {}) {
     {
       id: 'bombRule',
       label: 'Bomb rule (experimental)',
-      hint: 'Hold all four cards of a month between your hand and the field? Play one to take them all and get blank bomb cards back. Hands start at 10 cards.',
+      hint: 'Have 2 or 3 cards of a month in hand and the rest of that month on the field? Play one to take all four and get blank bomb cards back (playing a bomb card passes). Hands start at 10 cards.',
       checked: () => Boolean(app.gameOptions.get('bombVariationEnabled')),
       visible: () => modeHas('bombRule'),
       onSelect: () => toggleBombRule(app, confirmFn)

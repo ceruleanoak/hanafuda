@@ -452,6 +452,7 @@ class Game {
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       if (e.key === 'n' || e.key === 'N') {
+        this.headerMenu.close({ restoreFocus: false });
         this.showRoundModal();
       } else if (e.key === 'h' || e.key === 'H') {
         this.toggleHelpMode();

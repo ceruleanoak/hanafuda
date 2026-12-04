@@ -31,7 +31,7 @@ main.js     orchestrator: boot, game loop, dispatch                          no 
 
 Control payloads such as `TEYAKU_PAYMENT`'s `onContinue` belong to one owner, the modal that advances the game. Passive listeners, such as a help bar, must not call them. Also note that attaching any `ROUND_SUMMARY` listener to Koi-Koi turns off its headless fallback, which otherwise advances the round itself.
 
-**Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `setup`, `instructions`, and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
+**Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `menuItems` (mode-specific ☰ menu items), `setup`, `instructions`, and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
 
 `src/data/copy.js` arrives in phase 4 of the roadmap below. Until then, follow the rules for new code, and leave existing violations to the counters.
 
