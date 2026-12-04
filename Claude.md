@@ -312,7 +312,7 @@ The multiplier is applied **during calculation** (value × multiplier), not afte
 ### Dekiyaku (Captured Combinations)
 Scoring combinations formed by captured cards during play:
 - Three Brights: 8 kan
-- Four Brights: 16 kan (if available in deck)
+- Four Brights: 10 kan
 - Poetry Ribbons: 5 kan
 - Animal Pairs: 1 kan each (max 3 for total 3 kan)
 

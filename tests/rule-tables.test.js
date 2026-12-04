@@ -52,7 +52,7 @@ test('every dekiyaku in the table scores its listed value from its listed cards'
 // engine, which read the same constants, so a wrong edit would pass them.
 test('rule values are the agreed ones (change only with a rules issue)', () => {
   assert.deepEqual({ ...DEKIYAKU_POINTS }, {
-    FIVE_BRIGHTS: 12, FOUR_BRIGHTS: 16, THREE_BRIGHTS: 8, SEVEN_RIBBONS: 10,
+    FIVE_BRIGHTS: 12, FOUR_BRIGHTS: 10, THREE_BRIGHTS: 8, SEVEN_RIBBONS: 10,
     POETRY_RIBBONS: 5, BLUE_RIBBONS: 7, BOAR_DEER_BUTTERFLY: 7, ANIMAL_PAIR: 1
   });
   assert.equal(SAKURA_YAKU_PENALTY, 50);
@@ -63,4 +63,10 @@ test('Sakura yaku value sums each yaku penalty (used as the bonus when both play
   const yaku = checker.detectYaku(cardsById([9, 29, 33, 2, 6, 10]));
   assert.equal(yaku.length, 2);
   assert.equal(checker.calculatePenalty(yaku), 2 * SAKURA_YAKU_PENALTY);
+});
+
+test('#181: Hachi-Hachi brights dekiyaku rise with each bright (Five > Four > Three)', () => {
+  assert.equal(DEKIYAKU_POINTS.FOUR_BRIGHTS, 10);
+  assert.ok(DEKIYAKU_POINTS.FIVE_BRIGHTS > DEKIYAKU_POINTS.FOUR_BRIGHTS);
+  assert.ok(DEKIYAKU_POINTS.FOUR_BRIGHTS > DEKIYAKU_POINTS.THREE_BRIGHTS);
 });
