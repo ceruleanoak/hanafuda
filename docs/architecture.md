@@ -27,7 +27,9 @@ main.js     orchestrator: boot, game loop, dispatch                          no 
 - Rules and numbers (yaku points, card values, multipliers) live in `src/data/` tables or in exported tables in the scoring module (`Yaku.js` `YAKU_POINTS`).
 - Mode differences live in the mode's descriptor. No `if (mode === 'sakura')` anywhere else.
 
-`src/modes/`, the event channel (`src/game/events.js`) and `src/data/copy.js` arrive in phases 3–4 of the roadmap below. Until then, follow the rules for new code, and leave existing violations to the counters.
+**Game → UI events** (ADR 0002): each mode owns an `EventChannel` and exposes `on(type, handler)`, which returns an unsubscribe function. Event types are the frozen `GAME_EVENTS` enum in `src/game/events.js`, and each event carries one payload object. An unknown type throws. Don't add `set*Callback` setters; add an event (a contract change, so it needs an ADR).
+
+`src/modes/` and `src/data/copy.js` arrive in phases 3–4 of the roadmap below. Until then, follow the rules for new code, and leave existing violations to the counters.
 
 ---
 

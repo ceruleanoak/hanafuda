@@ -40,7 +40,7 @@ A web-based Hanafuda card game framework with 5 game modes (Koi-Koi, Sakura, Hac
 - **Main Loop**: `/src/main.js` - Game controller and orchestrator (~4,900 lines; being thinned out in roadmap phases 3–6, file budget enforced)
   - Mode switching logic
   - Event handling
-  - UI callback coordination
+  - Subscribes to game events (`game.on(GAME_EVENTS.X, handler)`, `src/game/events.js`)
   - Game state synchronization
 
 ### Key Design Patterns

@@ -4,12 +4,14 @@
  */
 
 import { Deck } from './Deck.js';
+import { EventChannel } from './events.js';
 
 export class MatchGame {
   constructor(gameOptions = null) {
     this.deck = new Deck();
     this.gameOptions = gameOptions;
     this.audioManager = null; // Will be set by main.js
+    this.events = new EventChannel(); // game → UI events (events.js); Match emits none yet
     this.animationQueue = [];
     this.isAnimating = false;
 
@@ -36,6 +38,11 @@ export class MatchGame {
     this.cardScale = 1; // Per-card render scale so the 48-card grid fits the viewport
 
     this.reset();
+  }
+
+  /** Subscribe to a game event (see events.js). Returns an unsubscribe function. */
+  on(type, handler) {
+    return this.events.on(type, handler);
   }
 
   /**

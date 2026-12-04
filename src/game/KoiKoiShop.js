@@ -4,6 +4,7 @@
  * Must achieve their selected bonus chance to earn bonus points
  */
 
+import { GAME_EVENTS } from './events.js';
 import { KoiKoi } from './KoiKoi.js';
 import { createKoikoiState } from './koikoi/rulesCore.js';
 import { Deck } from './Deck.js';
@@ -930,13 +931,7 @@ export class KoiKoiShop extends KoiKoi {
       shopMessage: shopMessage
     };
 
-    // Call the round summary callback
-    if (this.roundSummaryCallback) {
-      console.log('[SHOP] Calling roundSummaryCallback');
-      this.roundSummaryCallback(roundSummaryData);
-    } else {
-      console.warn('[SHOP] No roundSummaryCallback set!');
-    }
+    this.events.emit(GAME_EVENTS.ROUND_SUMMARY, roundSummaryData);
   }
 
   /**

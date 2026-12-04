@@ -7,6 +7,7 @@ import { Yaku } from './Yaku.js';
 import { CARD_TYPES } from '../data/cards.js';
 import { AdvancedAI } from './AdvancedAI.js';
 import { debugLogger } from '../utils/DebugLogger.js';
+import { GAME_EVENTS, EventChannel } from './events.js';
 import { createKoikoiState, displayScore, resolveScoring, scoreRound } from './koikoi/rulesCore.js';
 
 export class KoiKoi {
@@ -20,9 +21,7 @@ export class KoiKoi {
     this.isAnimating = false; // DEPRECATED: use Card3DManager instead
     this.gameOptions = gameOptions;
     this.audioManager = null; // Will be set by main.js
-    this.uiCallback = null; // Will be set by main.js to show koi-koi modal
-    this.roundSummaryCallback = null; // Will be set by main.js to show round summary modal
-    this.opponentKoikoiCallback = null; // Will be set by main.js to show opponent koi-koi notification
+    this.events = new EventChannel(); // game → UI events (events.js)
     this.bombCardCounter = 0; // Counter for unique bomb card IDs
     this.firstPlayerThisGame = null; // Track who went first in round 1
     this.lastRoundWinner = null; // Track who won the last round to set first player next round
@@ -47,25 +46,9 @@ export class KoiKoi {
     this.audioManager = audioManager;
   }
 
-  /**
-   * Set UI callback for showing koi-koi decision modal
-   */
-  setUICallback(callback) {
-    this.uiCallback = callback;
-  }
-
-  /**
-   * Set UI callback for showing round summary modal
-   */
-  setRoundSummaryCallback(callback) {
-    this.roundSummaryCallback = callback;
-  }
-
-  /**
-   * Set UI callback for showing opponent koi-koi notification
-   */
-  setOpponentKoikoiCallback(callback) {
-    this.opponentKoikoiCallback = callback;
+  /** Subscribe to a game event (see events.js). Returns an unsubscribe function. */
+  on(type, handler) {
+    return this.events.on(type, handler);
   }
 
   /**
@@ -1050,9 +1033,7 @@ export class KoiKoi {
     this.koikoiState.decisionPlayer = seat;
     if (seat === 'player') {
       this.announceYaku(seat, yaku);
-      if (this.uiCallback) {
-        this.uiCallback(yaku, this.yakuDisplayScore(yaku));
-      }
+      this.events.emit(GAME_EVENTS.KOIKOI_DECISION, { yaku, score: this.yakuDisplayScore(yaku) });
     } else {
       this.opponentKoikoiDecision(yaku, this.yakuDisplayScore(yaku));
     }
@@ -1160,9 +1141,7 @@ export class KoiKoi {
       } else {
         this.message = 'Opponent called Koi-Koi! Playing continues...';
         // Show opponent koi-koi notification
-        if (this.opponentKoikoiCallback) {
-          this.opponentKoikoiCallback();
-        }
+        this.events.emit(GAME_EVENTS.OPPONENT_KOIKOI);
       }
 
       // Resume the game flow that was paused
@@ -1540,10 +1519,8 @@ export class KoiKoi {
     }
 
     // Show round summary modal
-    if (this.roundSummaryCallback) {
-      this.roundSummaryCallback(roundSummaryData);
-    } else {
-      // Fallback if no callback set (for backwards compatibility)
+    if (!this.events.emit(GAME_EVENTS.ROUND_SUMMARY, roundSummaryData)) {
+      // Fallback when no UI is listening (headless)
       if (this.currentRound >= this.totalRounds) {
         const winner = this.playerScore > this.opponentScore ? 'Player' :
                        this.opponentScore > this.playerScore ? 'Opponent' : 'Tie';
