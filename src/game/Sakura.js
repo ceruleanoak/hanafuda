@@ -16,6 +16,7 @@
 import { Deck } from './Deck.js';
 import { SakuraYaku } from './SakuraYaku.js';
 import { cardValue } from '../data/cardValues.js';
+import { GAME_EVENTS, EventChannel } from './events.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 
 export class Sakura {
@@ -47,10 +48,7 @@ export class Sakura {
     this.animationQueue = [];
     this.isAnimating = false;
 
-    // Callbacks for UI
-    this.roundSummaryCallback = null;
-    this.hikiAnnouncementCallback = null;
-    this.gajiSelectionCallback = null;
+    this.events = new EventChannel(); // game → UI events (events.js)
 
     // Initialize game state before reset
     this.dealerIndex = 0;
@@ -1299,12 +1297,10 @@ export class Sakura {
    * Announce Hiki (suit capture)
    */
   announceHiki(handCard, fieldCards) {
-    if (this.hikiAnnouncementCallback) {
-      this.hikiAnnouncementCallback({
-        month: handCard.month,
-        cards: [handCard, ...fieldCards]
-      });
-    }
+    this.events.emit(GAME_EVENTS.HIKI_ANNOUNCEMENT, {
+      month: handCard.month,
+      cards: [handCard, ...fieldCards]
+    });
   }
 
   /**
@@ -2293,9 +2289,7 @@ export class Sakura {
     };
 
     // Show round summary
-    if (this.roundSummaryCallback) {
-      this.roundSummaryCallback(summaryData);
-    }
+    this.events.emit(GAME_EVENTS.ROUND_SUMMARY, summaryData);
 
     // Check if match is over
     if (this.currentRound >= this.totalRounds) {
@@ -2471,25 +2465,9 @@ export class Sakura {
     };
   }
 
-  /**
-   * Set round summary callback
-   */
-  setRoundSummaryCallback(callback) {
-    this.roundSummaryCallback = callback;
-  }
-
-  /**
-   * Set Hiki announcement callback
-   */
-  setHikiAnnouncementCallback(callback) {
-    this.hikiAnnouncementCallback = callback;
-  }
-
-  /**
-   * Set Gaji selection callback
-   */
-  setGajiSelectionCallback(callback) {
-    this.gajiSelectionCallback = callback;
+  /** Subscribe to a game event (see events.js). Returns an unsubscribe function. */
+  on(type, handler) {
+    return this.events.on(type, handler);
   }
 
   /**

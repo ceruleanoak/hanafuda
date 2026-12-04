@@ -2,6 +2,7 @@
  * Main entry point for Hanafuda Koi-Koi game
  */
 
+import { GAME_EVENTS } from './game/events.js';
 import { KoiKoi } from './game/KoiKoi.js';
 import { Sakura } from './game/Sakura.js';
 import { MatchGame } from './game/MatchGame.js';
@@ -79,23 +80,23 @@ class Game {
 
     // Initialize all game types
     this.koikoiGame = new KoiKoi(this.gameOptions);
-    this.koikoiGame.setUICallback((yaku, score) => this.showKoikoiDecision(yaku, score));
-    this.koikoiGame.setRoundSummaryCallback((data) => this.showRoundSummary(data));
-    this.koikoiGame.setOpponentKoikoiCallback(() => this.showOpponentKoikoiNotification());
+    this.koikoiGame.on(GAME_EVENTS.KOIKOI_DECISION, ({ yaku, score }) => this.showKoikoiDecision(yaku, score));
+    this.koikoiGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showRoundSummary(data));
+    this.koikoiGame.on(GAME_EVENTS.OPPONENT_KOIKOI, () => this.showOpponentKoikoiNotification());
 
     this.sakuraGame = new Sakura(this.gameOptions);
-    this.sakuraGame.setRoundSummaryCallback((data) => this.showSakuraRoundSummary(data));
+    this.sakuraGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showSakuraRoundSummary(data));
 
     this.matchGame = new MatchGame(this.gameOptions);
 
     this.shopGame = new KoiKoiShop(this.gameOptions);
-    this.shopGame.setRoundSummaryCallback((data) => this.showRoundSummary(data));
+    this.shopGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showRoundSummary(data));
 
     this.hachihachiGame = new HachiHachi(this.gameOptions);
-    this.hachihachiGame.setUICallback((decision, params) => this.showHachihachiDecision(decision, params));
-    this.hachihachiGame.setRoundSummaryCallback((data) => this.showHachihachiRoundSummary(data));
-    this.hachihachiGame.setTeyakuPaymentCallback((params) => this.showTeyakuPaymentGrid(params));
-    this.hachihachiGame.setOpponentDecisionCallback((params) => this.showOpponentDecision(params));
+    this.hachihachiGame.on(GAME_EVENTS.HACHIHACHI_DECISION, ({ decision, params }) => this.showHachihachiDecision(decision, params));
+    this.hachihachiGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showHachihachiRoundSummary(data));
+    this.hachihachiGame.on(GAME_EVENTS.TEYAKU_PAYMENT, (params) => this.showTeyakuPaymentGrid(params));
+    this.hachihachiGame.on(GAME_EVENTS.OPPONENT_DECISION, (params) => this.showOpponentDecision(params));
 
     // Set active game based on mode
     this.game = this.koikoiGame;

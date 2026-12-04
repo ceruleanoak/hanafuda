@@ -14,6 +14,7 @@
 import { Deck } from './Deck.js';
 import { Teyaku } from './Teyaku.js';
 import { Dekiyaku } from './Dekiyaku.js';
+import { GAME_EVENTS, EventChannel } from './events.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { HANAFUDA_DECK } from '../data/cards.js';
 import { cardValue } from '../data/cardValues.js';
@@ -27,6 +28,7 @@ const GRAND_FIELD_MONTHS = new Set(['November', 'December']);
 export class HachiHachi {
   constructor(gameOptions = {}) {
     this.gameOptions = gameOptions;
+    this.events = new EventChannel(); // game → UI events (events.js)
     this.audioManager = null;
     this.card3DManager = null;
 
@@ -57,11 +59,9 @@ export class HachiHachi {
     this.audioManager = audioManager;
   }
 
-  /**
-   * Set callback for UI decisions
-   */
-  setUICallback(callback) {
-    this.uiCallback = callback;
+  /** Subscribe to a game event (see events.js). Returns an unsubscribe function. */
+  on(type, handler) {
+    return this.events.on(type, handler);
   }
 
   /**
@@ -76,7 +76,7 @@ export class HachiHachi {
    * @private
    */
   _triggerShoubuSageDecision() {
-    if (this.uiCallback && this.currentPlayerIndex === 0) {
+    if (this.events.has(GAME_EVENTS.HACHIHACHI_DECISION) && this.currentPlayerIndex === 0) {
       const allPlayers = this.players.map(p => ({
         hand: p.hand,
         captured: p.captured,
@@ -93,7 +93,7 @@ export class HachiHachi {
       });
 
       // Call UI with decision parameters
-      this.uiCallback('sage', {
+      const params = {
         playerKey: 0,
         dekiyakuList: this.players[0].dekiyaku,
         playerScore: allPlayers[0].roundScore,
@@ -106,7 +106,8 @@ export class HachiHachi {
         fieldCardCount: this.field.length,
         allPlayers: allPlayers,
         parValue: this.PAR_VALUE
-      });
+      };
+      this.events.emit(GAME_EVENTS.HACHIHACHI_DECISION, { decision: 'sage', params });
     }
   }
 
@@ -213,7 +214,7 @@ export class HachiHachi {
    * @private
    */
   _triggerSageContinuationDecision() {
-    if (this.uiCallback && this.currentPlayerIndex === 0) {
+    if (this.events.has(GAME_EVENTS.HACHIHACHI_DECISION) && this.currentPlayerIndex === 0) {
       const player = this.players[0];
       const baselineValue = this.sageBaselineKakuyaku[0] || 0;
       const currentDekiyakuValue = (player.dekiyaku || []).reduce((sum, d) => sum + d.value, 0);
@@ -227,7 +228,7 @@ export class HachiHachi {
       });
 
       // Call UI with sage continuation decision
-      this.uiCallback('sageContinuation', {
+      const params = {
         playerKey: 0,
         dekiyakuList: player.dekiyaku,
         baselineValue: baselineValue,
@@ -235,7 +236,8 @@ export class HachiHachi {
         hasImproved: hasImproved,
         fieldMultiplier: this.fieldMultiplier,
         deckRemaining: this.deck.count
-      });
+      };
+      this.events.emit(GAME_EVENTS.HACHIHACHI_DECISION, { decision: 'sageContinuation', params });
     }
   }
 
@@ -250,21 +252,6 @@ export class HachiHachi {
     // Move to normal select_hand phase
     this.phase = 'select_hand';
     this.message = 'Your turn! Select a card from your hand.';
-  }
-
-  /**
-   * Set callbacks for UI
-   */
-  setRoundSummaryCallback(callback) {
-    this.roundSummaryCallback = callback;
-  }
-
-  setTeyakuPaymentCallback(callback) {
-    this.teyakuPaymentCallback = callback;
-  }
-
-  setOpponentDecisionCallback(callback) {
-    this.opponentDecisionCallback = callback;
   }
 
   /**
@@ -561,17 +548,15 @@ export class HachiHachi {
     this.applyTeyakuSettlements();
 
     // Show payment grid modal
-    if (this.teyakuPaymentCallback) {
-      this.teyakuPaymentCallback({
-        roundNumber: this.currentRound,
-        playerTeyaku: this.players[0].teyaku,
-        opponent1Teyaku: this.players[1].teyaku,
-        opponent2Teyaku: this.players[2].teyaku,
-        fieldMultiplier: this.fieldMultiplier,
-        parValue: this.PAR_VALUE,
-        onContinue: () => this.startMainPlay()
-      });
-    } else {
+    if (!this.events.emit(GAME_EVENTS.TEYAKU_PAYMENT, {
+      roundNumber: this.currentRound,
+      playerTeyaku: this.players[0].teyaku,
+      opponent1Teyaku: this.players[1].teyaku,
+      opponent2Teyaku: this.players[2].teyaku,
+      fieldMultiplier: this.fieldMultiplier,
+      parValue: this.PAR_VALUE,
+      onContinue: () => this.startMainPlay()
+    })) {
       this.startMainPlay();
     }
   }
@@ -1305,14 +1290,12 @@ export class HachiHachi {
             return;
           }
           // Continuing sage - notify UI
-          if (this.opponentDecisionCallback) {
-            this.opponentDecisionCallback({
-              playerIndex: this.currentPlayerIndex,
-              decision: 'sage_continue',
-              dekiyakuList: currentPlayer.dekiyaku,
-              dekiyakuValue: currentDekiyakuValue
-            });
-          }
+          this.events.emit(GAME_EVENTS.OPPONENT_DECISION, {
+            playerIndex: this.currentPlayerIndex,
+            decision: 'sage_continue',
+            dekiyakuList: currentPlayer.dekiyaku,
+            dekiyakuValue: currentDekiyakuValue
+          });
           // Otherwise continue to normal turn
         }
       }
@@ -1408,8 +1391,8 @@ export class HachiHachi {
     }
 
     // Notify UI of opponent decision if not player 0
-    if (playerIndex !== 0 && this.opponentDecisionCallback) {
-      this.opponentDecisionCallback({
+    if (playerIndex !== 0) {
+      this.events.emit(GAME_EVENTS.OPPONENT_DECISION, {
         playerIndex: playerIndex,
         decision: 'shoubu',
         dekiyakuList: player.dekiyaku,
@@ -1465,8 +1448,8 @@ export class HachiHachi {
     }
 
     // Notify UI of opponent decision if not player 0
-    if (playerIndex !== 0 && this.opponentDecisionCallback) {
-      this.opponentDecisionCallback({
+    if (playerIndex !== 0) {
+      this.events.emit(GAME_EVENTS.OPPONENT_DECISION, {
         playerIndex: playerIndex,
         decision: 'sage',
         dekiyakuList: player.dekiyaku,
@@ -1510,8 +1493,8 @@ export class HachiHachi {
     }
 
     // Notify UI of opponent decision if not player 0
-    if (playerIndex !== 0 && this.opponentDecisionCallback) {
-      this.opponentDecisionCallback({
+    if (playerIndex !== 0) {
+      this.events.emit(GAME_EVENTS.OPPONENT_DECISION, {
         playerIndex: playerIndex,
         decision: 'cancel',
         dekiyakuList: player.dekiyaku,
@@ -1833,7 +1816,7 @@ export class HachiHachi {
     const winner = roundScores.findIndex(s => s === maxScore);
 
     // Call summary callback with properly formatted data
-    if (this.roundSummaryCallback) {
+    if (this.events.has(GAME_EVENTS.ROUND_SUMMARY)) {
       // Build teyaku data for display
       const teyakuData = {
         player: this.players[0].teyaku || [],
@@ -1913,7 +1896,7 @@ export class HachiHachi {
         };
       });
 
-      this.roundSummaryCallback({
+      this.events.emit(GAME_EVENTS.ROUND_SUMMARY, {
         roundNumber: this.currentRound,
         winner: winner,
         fieldMultiplier: this.fieldMultiplier,

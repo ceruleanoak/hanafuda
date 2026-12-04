@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HANAFUDA_DECK, CARD_TYPES, MONTHS } from '../src/data/cards.js';
 import { KoiKoi } from '../src/game/KoiKoi.js';
+import { GAME_EVENTS } from '../src/game/events.js';
 import { createKoikoiState, resolveScoring, scoreRound, koikoiMultiplier, displayScore } from '../src/game/koikoi/rulesCore.js';
 
 // ---------------------------------------------------------------------------
@@ -137,7 +138,7 @@ function gameAfterPlayerKoikoi(t, opts) {
   t.mock.timers.enable({ apis: ['setTimeout'] }); // keep deal/AI timers from running
   const game = new KoiKoi(options(opts));
   let summary = null;
-  game.setRoundSummaryCallback((data) => { summary = data; });
+  game.on(GAME_EVENTS.ROUND_SUMMARY, (data) => { summary = data; });
 
   game.playerCaptured = chaff.slice(10, 20);                  // Chaff: 1 point
   game.koikoiState.seats.player = { called: true, count: 1, scoreAtKoikoi: 1 };
