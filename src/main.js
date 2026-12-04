@@ -3,11 +3,9 @@
  */
 
 import { GAME_EVENTS } from './game/events.js';
-import { KoiKoi } from './game/KoiKoi.js';
-import { Sakura } from './game/Sakura.js';
 import { MatchGame } from './game/MatchGame.js';
-import { KoiKoiShop } from './game/KoiKoiShop.js';
-import { HachiHachi } from './game/HachiHachi.js';
+import { listModes, getMode, HEADER_ITEMS, SETUP_STEPS } from './modes/registry.js';
+import { placeMatchCards } from './modes/matchMode.js';
 import { HachiHachiModals } from './ui/HachiHachiModals.js';
 import { Renderer } from './rendering/Renderer.js';
 import { debugLogger } from './utils/DebugLogger.js';
@@ -70,29 +68,31 @@ class Game {
     this.gameOptions = new GameOptions();
 
     // Game mode tracking - restore from localStorage or default to 'koikoi'
-    this.currentGameMode = localStorage.getItem('currentGameMode') || 'koikoi'; // 'koikoi', 'sakura', 'match', or 'shop'
+    this.currentGameMode = getMode(localStorage.getItem('currentGameMode')).id; // a registry id (src/modes/registry.js)
     this.justSwitchedMode = false; // Track if we just switched game modes to prevent unwanted animations
     this.gameModeSelect = document.getElementById('game-mode-select');
+    this.gameModeSelect.replaceChildren(...listModes().map((mode) => new Option(mode.label, mode.id)));
 
     // Player count for Sakura (used in multi-player setup)
     this.selectedPlayerCount = 2; // Default: 2 players
     this.isTeamsMode = false; // For 4P: true = teams, false = competitive
 
-    // Initialize all game types
-    this.koikoiGame = new KoiKoi(this.gameOptions);
+    // Initialize all game types from the mode registry
+    this.games = new Map(listModes().map((mode) => [mode.id, mode.createGame(this.gameOptions)]));
+    this.koikoiGame = this.games.get('koikoi');
     this.koikoiGame.on(GAME_EVENTS.KOIKOI_DECISION, ({ yaku, score }) => this.showKoikoiDecision(yaku, score));
     this.koikoiGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showRoundSummary(data));
     this.koikoiGame.on(GAME_EVENTS.OPPONENT_KOIKOI, () => this.showOpponentKoikoiNotification());
 
-    this.sakuraGame = new Sakura(this.gameOptions);
+    this.sakuraGame = this.games.get('sakura');
     this.sakuraGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showSakuraRoundSummary(data));
 
-    this.matchGame = new MatchGame(this.gameOptions);
+    this.matchGame = this.games.get('match');
 
-    this.shopGame = new KoiKoiShop(this.gameOptions);
+    this.shopGame = this.games.get('shop');
     this.shopGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showRoundSummary(data));
 
-    this.hachihachiGame = new HachiHachi(this.gameOptions);
+    this.hachihachiGame = this.games.get('hachihachi');
     this.hachihachiGame.on(GAME_EVENTS.HACHIHACHI_DECISION, ({ decision, params }) => this.showHachihachiDecision(decision, params));
     this.hachihachiGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showHachihachiRoundSummary(data));
     this.hachihachiGame.on(GAME_EVENTS.TEYAKU_PAYMENT, (params) => this.showTeyakuPaymentGrid(params));
@@ -304,25 +304,10 @@ class Game {
         setTimeout(() => this.showTutorial(), 1000);
       }
 
-      // Start the appropriate game based on current mode
-      if (this.currentGameMode === 'match') {
-        // Switch to match game mode (this will start a new match game)
-        this.switchGameMode('match');
-      } else if (this.currentGameMode === 'shop') {
-        // Switch to shop mode (this will show the shop)
-        this.switchGameMode('shop');
-      } else if (this.currentGameMode === 'sakura') {
-        // Switch to Sakura mode
-        this.switchGameMode('sakura');
-        this.showRoundModal();
-      } else if (this.currentGameMode === 'hachihachi') {
-        // Switch to Hachi-Hachi mode
-        this.switchGameMode('hachihachi');
-        this.showRoundModal();
-      } else {
-        // Show round modal for Koi Koi
-        this.showRoundModal();
-      }
+      // Enter the restored mode (shows its setup step, or starts Match directly).
+      // First load is not a mode switch, so the first game may animate.
+      this.switchGameMode(this.currentGameMode);
+      this.justSwitchedMode = false;
 
       this.gameLoop();
 
@@ -521,25 +506,22 @@ class Game {
     // Hide all other modals before showing this one
     this.hideAllModals();
 
-    // Show match options modal for match game
-    if (this.currentGameMode === 'match') {
+    const { setup } = getMode(this.currentGameMode);
+    if (setup === SETUP_STEPS.MATCH_OPTIONS) {
       this.showMatchOptionsModal();
       return;
     }
-
-    // Show shop modal for shop mode
-    if (this.currentGameMode === 'shop') {
+    if (setup === SETUP_STEPS.SHOP) {
       this.showShopModal();
       return;
     }
 
-    // For Sakura, show player selection first
-    if (this.currentGameMode === 'sakura') {
+    if (setup === SETUP_STEPS.PLAYERS_THEN_ROUNDS) {
       document.getElementById('sakura-player-selection').style.display = 'block';
       document.getElementById('round-selection').style.display = 'none';
       this.selectedPlayerCount = null;
     } else {
-      // For other games, hide player selection and show round selection
+      // Round selection only
       document.getElementById('sakura-player-selection').style.display = 'none';
       document.getElementById('round-selection').style.display = 'block';
     }
@@ -798,44 +780,7 @@ class Game {
     this.card3DManager.setAnimationsEnabled(animEnabled);
     this.card3DManager.initializeFromGameState(this.game.getState(), false);
 
-    // Override card positions to use match game's predetermined positions
-    const gameState = this.game.getState();
-    // Match game packs all 48 cards on screen, so scale them down to fit the grid
-    const matchCardScale = gameState.cardScale || 1;
-    gameState.allCards.forEach(cardData => {
-      const card3D = this.card3DManager.cards.get(cardData.id);
-      if (card3D && cardData.position) {
-        // Set custom position from match game
-        card3D.homePosition = {
-          x: cardData.position.x,
-          y: cardData.position.y,
-          z: 0
-        };
-        // Scale the card so the full 48-card grid fits without overlapping
-        card3D.baseScale = matchCardScale;
-        card3D.scale = matchCardScale;
-        card3D.targetScale = matchCardScale;
-        // For match game, cards start face down
-        card3D.faceUp = 0;
-        card3D.setFaceUp(false);
-      }
-    });
-
-    // Apply Toss Across animation if enabled (cards end face-down for match game)
-    if (animEnabled) {
-      this.card3DManager.applyTossAcrossAnimation(false); // false = end face down
-    } else {
-      // If animations disabled, immediately position cards
-      gameState.allCards.forEach(cardData => {
-        const card3D = this.card3DManager.cards.get(cardData.id);
-        if (card3D && cardData.position) {
-          card3D.x = cardData.position.x;
-          card3D.y = cardData.position.y;
-          card3D.z = 0;
-          card3D.faceUp = 0; // Face down
-        }
-      });
-    }
+    placeMatchCards(this.card3DManager, this.game.getState(), { toss: animEnabled });
 
     debugLogger.log('3dCards', '✨ Card3D system initialized for match game', null);
   }
@@ -894,20 +839,12 @@ class Game {
     clearTimeout(this.roundSummaryTimer);
     this.hideAllModals();
 
-    if (this.currentGameMode === 'match') {
-      // Match game doesn't use rounds - pass viewport dimensions
-      this.game.startNewGame(false, this.renderer.displayWidth, this.renderer.displayHeight);
-    } else if (this.currentGameMode === 'sakura') {
-      // Sakura uses rounds and playerCount (default 6 rounds, 2 players)
-      this.game.startNewGame(rounds || 6, playerCount || 2);
-    } else if (this.currentGameMode === 'hachihachi') {
-      // Hachi-Hachi uses rounds (always 3 players)
-      this.card3DManager.setPlayerCount(3);
-      this.game.startGame(rounds || 6);
-    } else {
-      // Koi Koi uses rounds
-      this.game.startNewGame(rounds);
-    }
+    getMode(this.currentGameMode).start(this.game, {
+      rounds,
+      playerCount,
+      viewport: { width: this.renderer.displayWidth, height: this.renderer.displayHeight },
+      card3DManager: this.card3DManager
+    });
 
     this.updateUI();
     this.statusElement.classList.remove('show');
@@ -921,8 +858,9 @@ class Game {
     debugLogger.log('3dCards', '✨ Card3D system initialized for new game', null);
   }
 
-  switchGameMode(mode) {
-    debugLogger.log('gameState', `Switching game mode to: ${mode}`, null);
+  switchGameMode(modeId) {
+    const mode = getMode(modeId);
+    debugLogger.log('gameState', `Switching game mode to: ${mode.id}`, null);
 
     // Hide all modals before switching game modes for clean state transition
     this.hideAllModals();
@@ -930,142 +868,38 @@ class Game {
     // Clear all cards from previous game mode to prevent animation artifacts
     this.card3DManager.clear();
 
-    this.currentGameMode = mode;
+    this.currentGameMode = mode.id;
     this.justSwitchedMode = true; // Flag that we just switched modes to prevent animations on next game start
     // Save game mode to localStorage so it persists across browser refreshes
-    localStorage.setItem('currentGameMode', mode);
+    localStorage.setItem('currentGameMode', mode.id);
 
-    // Hide bonus chance display when switching away from shop mode
-    if (mode !== 'shop') {
+    if (!mode.showsWinCondition) {
       this.hideActiveWinCondition();
     }
 
-    // Switch active game instance
-    if (mode === 'match') {
-      this.game = this.matchGame;
+    this.game = this.games.get(mode.id);
+    this.applyHeaderItems(mode);
+    this.instructionsElement.textContent = mode.instructions;
 
-      // Hide Koi Koi specific UI elements
-      document.getElementById('score').style.display = 'none';
-      document.getElementById('variations-btn').style.display = 'none';
-      document.getElementById('trick-list-btn').style.display = 'none';
-
-      // Keep options button visible but change its behavior
-      document.getElementById('options-btn').style.display = 'inline-block';
-      document.getElementById('options-btn').textContent = 'Options';
-
-      // Update instructions
-      this.instructionsElement.textContent = 'Click cards to flip and find matching pairs!';
-    } else if (mode === 'shop') {
-      this.game = this.shopGame;
-
-      // Hide score display for shop mode
-      document.getElementById('score').style.display = 'none';
-      document.getElementById('variations-btn').style.display = 'none';
-      document.getElementById('trick-list-btn').style.display = 'none';
-
-      // Update instructions
-      this.instructionsElement.textContent = 'Achieve your bonus chance!';
-    } else if (mode === 'sakura') {
-      this.game = this.sakuraGame;
-
-      // Show score display for Sakura mode
-      document.getElementById('score').style.display = 'flex';
-      document.getElementById('options-btn').style.display = 'inline-block';
-      document.getElementById('variations-btn').style.display = 'none';
-      document.getElementById('trick-list-btn').style.display = 'inline-block';
-
-      // Update instructions
-      this.instructionsElement.textContent = 'Sakura (Hawaiian Hanafuda) - Click cards to select them';
-    } else if (mode === 'hachihachi') {
-      this.game = this.hachihachiGame;
-
-      // Show score display for Hachi-Hachi mode
-      document.getElementById('score').style.display = 'flex';
-      document.getElementById('options-btn').style.display = 'inline-block';
-      document.getElementById('variations-btn').style.display = 'none';
-      document.getElementById('trick-list-btn').style.display = 'inline-block';
-
-      // Update instructions
-      this.instructionsElement.textContent = 'Hachi-Hachi (88) - 3-player game with Sage/Shoubu decisions';
+    // Enter the mode: its own entry (Match starts directly) or its setup step
+    if (mode.enter) {
+      mode.enter(this);
     } else {
-      this.game = this.koikoiGame;
-
-      // Show Koi Koi specific UI elements
-      document.getElementById('score').style.display = 'flex';
-      document.getElementById('options-btn').style.display = 'inline-block';
-      document.getElementById('variations-btn').style.display = 'inline-block';
-      document.getElementById('trick-list-btn').style.display = 'inline-block';
-
-      // Update instructions
-      this.instructionsElement.textContent = 'Click cards to select them';
-    }
-
-    // Start new game with the selected mode
-    if (mode === 'match') {
-      this.game.startNewGame(false, this.renderer.displayWidth, this.renderer.displayHeight);
-      this.updateUI();
-
-      // Initialize Card3D system from game state
-      this.card3DManager.setAnimationMode(this.gameOptions.get('animationMode'));
-      this.card3DManager.initializeFromGameState(this.game.getState(), false);
-
-      // Override card positions to use match game's predetermined positions
-      const gameState = this.game.getState();
-      // Match game packs all 48 cards on screen, so scale them down to fit the grid
-      const matchCardScale = gameState.cardScale || 1;
-      gameState.allCards.forEach(cardData => {
-        const card3D = this.card3DManager.cards.get(cardData.id);
-        if (card3D && cardData.position) {
-          // Set custom position from match game
-          card3D.homePosition = {
-            x: cardData.position.x,
-            y: cardData.position.y,
-            z: 0
-          };
-          // Scale the card so the full 48-card grid fits without overlapping
-          card3D.baseScale = matchCardScale;
-          card3D.scale = matchCardScale;
-          card3D.targetScale = matchCardScale;
-          // For match game, cards start face down
-          card3D.faceUp = 0;
-          card3D.setFaceUp(false);
-        }
-      });
-
-      // Apply Toss Across animation if enabled and we didn't just switch modes
-      if (this.gameOptions.get('animationMode') === '3d' && !this.justSwitchedMode) {
-        this.card3DManager.applyTossAcrossAnimation(false); // false = end face down
-      } else {
-        // If animations disabled or we just switched modes, immediately position cards
-        gameState.allCards.forEach(cardData => {
-          const card3D = this.card3DManager.cards.get(cardData.id);
-          if (card3D && cardData.position) {
-            card3D.x = cardData.position.x;
-            card3D.y = cardData.position.y;
-            card3D.z = 0;
-            card3D.faceUp = 0; // Face down
-          }
-        });
-      }
-
-      this.justSwitchedMode = false; // Reset flag after match mode initialization
-      debugLogger.log('3dCards', '✨ Card3D system initialized for match game', null);
-    } else if (mode === 'shop') {
-      // For Shop mode, show the shop modal
-      this.showShopModal();
-    } else if (mode === 'sakura') {
-      // For Sakura mode, show round modal
-      this.showRoundModal();
-    } else if (mode === 'hachihachi') {
-      // For Hachi-Hachi mode, show round modal (similar to Koi-Koi/Sakura)
-      this.showRoundModal();
-    } else {
-      // For Koi Koi, show round modal
       this.showRoundModal();
     }
 
     // Update trick list button position after mode change
     this.updateTrickListButtonPosition();
+  }
+
+  /** Show the header items the mode lists and hide the rest. Options is always shown. */
+  applyHeaderItems(mode) {
+    for (const [item, elementId] of Object.entries(HEADER_ITEMS)) {
+      const shown = mode.headerItems.includes(item);
+      const display = item === 'score' ? 'flex' : 'inline-block';
+      document.getElementById(elementId).style.display = shown ? display : 'none';
+    }
+    document.getElementById('options-btn').style.display = 'inline-block';
   }
 
   handleMouseDown(event) {
@@ -4823,8 +4657,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const trickListBtn = document.getElementById('trick-list-btn');
     if (!trickListBtn || !this.card3DManager) return;
 
-    // Hide trick list button for Match game
-    if (this.currentGameMode === 'match') {
+    // Only modes that list the trick list in their header items show the button
+    if (!getMode(this.currentGameMode).headerItems.includes('trickList')) {
       trickListBtn.style.display = 'none';
       return;
     }

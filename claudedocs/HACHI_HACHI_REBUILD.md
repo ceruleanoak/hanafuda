@@ -82,7 +82,7 @@ Completely rebuilt HachiHachi.js from scratch using Sakura as the architectural 
 ### 4. Missing Methods ✅
 **Problem:** main.js expected methods that didn't exist
 **Solution:** Added stub methods:
-- `setUICallback()` - For UI decisions (not used yet)
+- `setUICallback()` - For UI decisions (since replaced by `game.on(GAME_EVENTS.X)`, ADR 0002)
 - All required callbacks properly implemented
 
 ## Build Status

@@ -15,7 +15,7 @@ export const GAME_EVENTS = Object.freeze({
   ROUND_SUMMARY: 'roundSummary',
   /** Hachi-Hachi: player decision. Payload: { decision: 'sage' | 'sageContinuation', params } */
   HACHIHACHI_DECISION: 'hachihachiDecision',
-  /** Hachi-Hachi: teyaku settlement shown. Payload includes onContinue() */
+  /** Hachi-Hachi: teyaku settlement shown. Payload includes onContinue(), which only the owning modal may call */
   TEYAKU_PAYMENT: 'teyakuPayment',
   /** Hachi-Hachi: an AI player decided sage/shoubu/cancel */
   OPPONENT_DECISION: 'opponentDecision',
