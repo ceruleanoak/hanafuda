@@ -37,3 +37,7 @@ The mode list was also written out again in `index.html`. A new mode meant editi
 - `main.js` still has 27 mode conditionals (A2), in input handling, rendering, options and round summaries. Phase 4 (UI shell) moves those behind descriptor fields as the header menu, help bar and modals move into `src/ui/`. Fields are added only when a phase needs them.
 - Behaviour change: on first load, every mode now goes through `switchGameMode`. Koi-Koi already did the equivalent, and Sakura and Hachi-Hachi showed their setup step twice. The first game after a page load may now play the deal animation in every mode, as Koi-Koi already did.
 - Shop lists `trickList` among its header items. Its old `switchGameMode` branch hid the button, but `updateTrickListButtonPosition` then showed it again for every mode except Match. The descriptor now states what players actually saw, and that function reads `headerItems` instead of checking for `'match'`.
+
+## Addendum (Phase 4a, #167): `menuItems`
+
+The header buttons moved into a ☰ menu (`src/ui/HeaderMenu.js`, items in `src/ui/headerMenuItems.js`). Descriptors gain a required `menuItems` array of `MENU_ITEMS` keys, listing that mode's own menu items: `bombRule` (Koi-Koi) and `variations` (Sakura). Global items (Help, Card Back, Options, New Game, and Animator with `?debug`) are always in the menu. `HEADER_ITEMS` now lists only the elements still in the header (`score`, `trickList`); `variations` moved to `MENU_ITEMS`. The contract test checks `menuItems` against `MENU_ITEMS`.
