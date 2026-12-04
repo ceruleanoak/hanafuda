@@ -1,6 +1,6 @@
 {
   "files": {
-    "src/main.js": 170321,
+    "src/main.js": 167302,
     "src/game/KoiKoi.js": 53998,
     "src/game/KoiKoiShop.js": 34009,
     "src/game/Sakura.js": 88581,
@@ -9,7 +9,7 @@
     "src/rendering/Renderer.js": 57218
   },
   "patterns": {
-    "A2-mode-conditionals": 27,
+    "A2-mode-conditionals": 26,
     "A3-dom-in-game": 4,
     "A4-card-value-literals": 0,
     "A5-seat-ternaries": 1,
