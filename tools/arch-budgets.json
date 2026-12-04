@@ -16,7 +16,7 @@
     "A6-endround-calls": 15,
     "A6-multiplier-flags": 2,
     "A7-render-layer-writes": 6,
-    "A8-message-literals": 144,
+    "A8-message-literals": 142,
     "A9-console-log": 121
   }
 }
