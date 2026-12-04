@@ -85,8 +85,10 @@ Pattern budgets have no Path C. Never raise one: fix the code, or use a reviewed
 | Render / animation change | layers, layouts, motion | `RENDER_LAYERS` / layout types; manual check in browser |
 | New mode | a sixth game | playbook below + contract smoke test |
 | Contract change | event types, descriptor shape, seat state | short ADR in `docs/adr/NNNN-title.md` |
+| Refactor | extraction, dedup, moving code to its layer; no behaviour change | build + ratchet `--update`; any behaviour change found is listed in the PR |
+| Governance | rules, budgets policy, CI, PR process, agent personas | owner decision quoted or linked; docs, template and persona kept consistent |
 
-Each PR does one class of change and links its issue. Claude opens PRs but never merges them.
+Each PR does one class of change and links its issue. **Merge gate** (owner decision, 2026-12-04): Claude merges a PR only after CI is green on the final commit **and** a fresh independent reviewer (`.claude/agents/independent-reviewer.md`; a new subagent, not a fork) returns `VERDICT: APPROVE` on that same commit. Fixes pushed after CHANGES REQUESTED require a new review. The author records the verdict and reviewed SHA in the PR's *Independent review* section.
 
 ---
 
