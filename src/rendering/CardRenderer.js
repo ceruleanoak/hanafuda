@@ -650,19 +650,27 @@ export class CardRenderer {
    * The higher the lift, the larger, softer and further offset the shadow, so
    * a held card reads as higher than a hovered one. Only the shadow is drawn:
    * the shape is filled far off-canvas and the shadow offset brings it back.
+   *
+   * Canvas shadow offsets and blur are in device pixels and ignore the current
+   * transform (devicePixelRatio scale, browser zoom, card rotation). So the
+   * off-canvas jump is a device-space vector mapped back through the inverse
+   * transform, and the offset and blur are scaled to device pixels.
    * @param {number} lift - Card3D.getLift(), in z units
    * @param {number} uiScale - Card3D.baseScale, so shadows shrink with the board
    */
   drawLiftShadow(ctx, x, y, width, height, lift, uiScale = 1) {
     const h = Math.min(lift, 120) * uiScale;
-    const away = 10000;
+    const away = 10000; // device pixels
+    const m = ctx.getTransform();
+    const k = Math.hypot(m.a, m.b) || 1; // CSS px -> device px
+    const inv = m.inverse();
     ctx.save();
     ctx.shadowColor = `rgba(0, 0, 0, ${Math.max(0.2, 0.4 - h * 0.0015)})`;
-    ctx.shadowBlur = 4 + h * 0.3;
-    ctx.shadowOffsetX = away + h * 0.15;
-    ctx.shadowOffsetY = 2 + h * 0.3;
+    ctx.shadowBlur = (4 + h * 0.3) * k;
+    ctx.shadowOffsetX = away + h * 0.15 * k;
+    ctx.shadowOffsetY = (2 + h * 0.3) * k;
     ctx.fillStyle = '#000';
-    ctx.fillRect(x - away, y, width, height);
+    ctx.fillRect(x - inv.a * away, y - inv.b * away, width, height);
     ctx.restore();
   }
 
