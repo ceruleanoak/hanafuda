@@ -1312,14 +1312,14 @@ export class Renderer {
      * This shows the entire pile structure when hovering
      */
     const drawTrickPile = (cards, config) => {
-      const { position, fanOffset = { x: 8, y: 8 }, maxVisible = 5 } = config;
-      const visibleCount = Math.min(cards.length, maxVisible);
+      // Same positions as the pile layout (#176); only its visible cards are drawn
+      const positions = this._layoutManager.layout(cards, config);
+      const visibleCount = Math.min(cards.length, config.maxVisible);
 
-      // Draw all visible cards
-      for (let i = 0; i < visibleCount; i++) {
-        const card = cards[cards.length - visibleCount + i]; // Get from end of array
-        const cardX = position.x + (i * fanOffset.x);
-        const cardY = position.y + (i * fanOffset.y);
+      for (let i = cards.length - visibleCount; i < cards.length; i++) {
+        const card = cards[i];
+        const cardX = positions[i].x;
+        const cardY = positions[i].y;
 
         this.overlayCtx.save();
         this.cardRenderer.drawCard(
