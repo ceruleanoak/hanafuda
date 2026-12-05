@@ -3,6 +3,7 @@
  * current mode's descriptor lists them in `menuItems` (ADR 0003).
  */
 import { getMode } from '../modes/registry.js';
+import { MENU_COPY } from '../data/copy.js';
 
 /** Dev tools (Animator) show only with ?debug in the URL. */
 export function isDebugEnabled(search = globalThis.location?.search ?? '') {
@@ -15,8 +16,7 @@ export function isDebugEnabled(search = globalThis.location?.search ?? '') {
  */
 export function toggleBombRule(app, confirmFn = globalThis.confirm) {
   const next = !app.gameOptions.get('bombVariationEnabled');
-  const verb = next ? 'Turning on' : 'Turning off';
-  if (!confirmFn(`${verb} the bomb rule starts a new game. Continue?`)) return false;
+  if (!confirmFn(MENU_COPY.bombRule.confirm[next])) return false;
   app.gameOptions.set('bombVariationEnabled', next);
   app.game.updateOptions(app.gameOptions);
   app.showRoundModal();
@@ -32,34 +32,35 @@ export function buildHeaderMenuItems(app, { debug, confirmFn } = {}) {
   return [
     {
       id: 'help',
-      label: 'Help',
-      hint: 'Highlight cards you can match',
+      ...MENU_COPY.help,
       shortcut: 'H',
       checked: () => Boolean(app.helpMode),
       onSelect: () => app.toggleHelpMode()
     },
     {
       id: 'bombRule',
-      label: 'Bomb rule (experimental)',
-      hint: 'Have 2 or 3 cards of a month in hand and the rest of that month on the field? Play one to take all four and get blank bomb cards back (playing a bomb card passes). Hands start at 10 cards.',
+      label: MENU_COPY.bombRule.label,
+      hint: MENU_COPY.bombRule.hint,
       checked: () => Boolean(app.gameOptions.get('bombVariationEnabled')),
       visible: () => modeHas('bombRule'),
       onSelect: () => toggleBombRule(app, confirmFn)
     },
     {
       id: 'variations',
-      label: 'Game Variations…',
+      ...MENU_COPY.variations,
+      opensDialog: true,
       visible: () => modeHas('variations'),
       onSelect: () => app.showVariationsModal()
     },
-    { id: 'cardBack', label: 'Card Back…', onSelect: () => app.showCardBackModal() },
-    { id: 'options', label: 'Options…', onSelect: () => app.showOptionsModal() },
+    { id: 'cardBack', ...MENU_COPY.cardBack, opensDialog: true, onSelect: () => app.showCardBackModal() },
+    { id: 'options', ...MENU_COPY.options, opensDialog: true, onSelect: () => app.showOptionsModal() },
     {
       id: 'animator',
-      label: 'Animator (dev)',
+      ...MENU_COPY.animator,
+      opensDialog: true,
       visible: () => debug,
       onSelect: () => app.showAnimationTester()
     },
-    { id: 'newGame', label: 'New Game', shortcut: 'N', onSelect: () => app.showRoundModal() }
+    { id: 'newGame', ...MENU_COPY.newGame, shortcut: 'N', opensDialog: true, onSelect: () => app.showRoundModal() }
   ];
 }

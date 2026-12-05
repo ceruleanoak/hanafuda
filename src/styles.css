@@ -290,16 +290,45 @@ main {
   display: block;
 }
 
+/* Help bar (#169): two fixed one-line rows, so the board never reflows.
+   HelpBar.js shrinks long text to fit (down to 70%, min 11px), then it ends in an ellipsis. */
 footer {
-  padding: 1rem 2rem;
+  padding: 0.35rem 1rem;
   background: hsl(7, 89%, 41%);
   border-top: 2px solid #333;
 }
 
-#instructions {
+.help-bar {
+  --prompt-size: clamp(1rem, 0.75rem + 1vw, 1.6rem);
+  --event-size: clamp(0.85rem, 0.65rem + 0.7vw, 1.2rem);
+  max-width: min(100%, 1400px);
+  margin: 0 auto;
+}
+
+.help-bar-line {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-align: center;
   color: #fff;
-  font-size: 1.8rem;
+}
+
+.help-bar-prompt {
+  font-size: var(--prompt-size);
+  height: calc(var(--prompt-size) * 1.35);
+  line-height: calc(var(--prompt-size) * 1.35);
+}
+
+.help-bar-secondary {
+  font-size: var(--event-size);
+  height: calc(var(--event-size) * 1.35);
+  line-height: calc(var(--event-size) * 1.35);
+  color: hsl(40, 100%, 90%);
+}
+
+.help-bar-event:not(:empty) + .help-bar-stats:not(:empty)::before {
+  content: ' · ';
 }
 
 /* Modal */

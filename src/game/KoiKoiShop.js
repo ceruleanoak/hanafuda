@@ -10,6 +10,7 @@ import { createKoikoiState } from './koikoi/rulesCore.js';
 import { Deck } from './Deck.js';
 import { Yaku } from './Yaku.js';
 import { HANAFUDA_DECK, CARD_TYPES } from '../data/cards.js';
+import { formatMessage } from '../data/copy.js';
 
 /**
  * Available bonus chances with difficulty ratings
@@ -356,11 +357,11 @@ export class KoiKoiShop extends KoiKoi {
     // Set initial phase and trigger first turn based on who goes first
     if (this.currentPlayer === 'player') {
       this.phase = 'select_hand';
-      this.message = 'Select a card from your hand';
+      this.say('koikoi.selectHand');
       console.log('[SHOP] Player\'s turn - waiting for card selection');
     } else {
       this.phase = 'opponentTurn';
-      this.message = 'Opponent goes first...';
+      this.say('koikoi.opponentFirst');
       console.log('[SHOP] Opponent goes first - triggering opponentTurn()');
       // Trigger opponent turn after short delay
       setTimeout(() => this.opponentTurn(), 400);
@@ -799,7 +800,7 @@ export class KoiKoiShop extends KoiKoi {
                          this.selectedWinCondition.difficulty === 2 ? 6 : 10;
 
       this.playerScore += bonusPoints;
-      this.message = `Bonus achieved! +${bonusPoints} points for: ${this.selectedWinCondition.name}`;
+      this.say('shop.bonus', { points: bonusPoints, name: this.selectedWinCondition.name });
       console.log(`[SHOP] BONUS ACHIEVED! Awarded ${bonusPoints} points. New score: ${this.playerScore}`);
     }
 
@@ -905,12 +906,10 @@ export class KoiKoiShop extends KoiKoi {
     console.log(`[SHOP] Final scores - Player: ${this.playerScore}, Opponent: ${this.opponentScore}`);
 
     // Determine message
-    let shopMessage = '';
-    if (this.bonusAwarded) {
-      shopMessage = `Bonus achieved! +${bonusPoints} points for: ${this.selectedWinCondition.name}`;
-    } else {
-      shopMessage = `Bonus chance not achieved: ${this.selectedWinCondition.name}`;
-    }
+    const name = this.selectedWinCondition.name;
+    const shopMessage = this.bonusAwarded
+      ? formatMessage('shop.bonus', { points: bonusPoints, name }).text
+      : formatMessage('shop.bonusMissed', { name }).text;
 
     // Create round summary data for shop mode
     const roundSummaryData = {

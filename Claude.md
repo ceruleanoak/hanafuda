@@ -7,7 +7,7 @@
 - **One source of truth per decision.** Rule numbers go in data tables (`src/data/`, or `YAKU_POINTS` in `Yaku.js`). Koi-koi round end and multipliers are decided in one place (A4, A6).
 - **No mode branches** (`mode === 'sakura'`, `isSakuraMode`) outside `src/modes/` (A2). **No DOM/storage** in `src/game/` (A3).
 - **Seat-indexed state**, not `player === 'player' ? … : …` (A5). **Render layers** are written only through `Card3D` (A7).
-- **Player-facing text** goes in copy keys, not inline `this.message = '...'` (A8). Use **`debugLogger`**, not `console.log` (A9).
+- **Player-facing text** goes in copy keys (`src/data/copy.js`, `say(game, key, params)`; ADR 0004), not inline `this.message = '...'` (A8). Use **`debugLogger`**, not `console.log` (A9).
 - **Rules changes ship with tests** in `tests/` (`npm test`, `node --test`) (A10).
 - **If a budget fails:** move the code to the right module (Path A/B in `docs/architecture.md`). Never raise a pattern budget. Never raise the `main.js` budget.
 - One change class per PR, linked to its issue. Contract changes need an ADR in `docs/adr/`. **Claude merges only after CI is green on the final commit and a fresh independent reviewer (`.claude/agents/independent-reviewer.md`) returns `VERDICT: APPROVE` on that commit. Fixes after CHANGES REQUESTED need a new review.**
@@ -85,10 +85,10 @@ if (cardId === 1) { /* it's January bright */ }
 {
   id: number,           // 0-47
   month: number,        // 1-12
-  name: string,         // Card name (e.g., "Pine Crane")
+  name: string,         // Internal name for logs (e.g., "April - ribbon")
   type: string,         // 'bright' | 'ribbon' | 'animal' | 'chaff'
   suit: string,         // Synonym for type
-  displayName: string   // Human-readable (e.g., "Crane")
+  displayName: string   // Player-facing name (e.g., "Pine Crane"); use cardName(card) from copy.js
 }
 ```
 

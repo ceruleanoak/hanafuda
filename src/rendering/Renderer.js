@@ -41,7 +41,8 @@ export class Renderer {
   setupCanvas() {
     // Set canvas to full size
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    // Follow the board's own size: header/footer changes resize it as well as the window (#169)
+    new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement);
 
     // Force resize after a short delay to ensure layout is settled
     setTimeout(() => this.resize(), 100);
