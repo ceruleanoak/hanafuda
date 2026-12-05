@@ -3,8 +3,8 @@
     "src/main.js": 167302,
     "src/game/KoiKoi.js": 52890,
     "src/game/KoiKoiShop.js": 33988,
-    "src/game/Sakura.js": 88581,
-    "src/game/HachiHachi.js": 76632,
+    "src/game/Sakura.js": 86871,
+    "src/game/HachiHachi.js": 76261,
     "src/game/MatchGame.js": 15390,
     "src/rendering/Renderer.js": 57218
   },
@@ -16,7 +16,7 @@
     "A6-endround-calls": 11,
     "A6-multiplier-flags": 0,
     "A7-render-layer-writes": 6,
-    "A8-message-literals": 92,
+    "A8-message-literals": 0,
     "A9-console-log": 94
   }
 }

@@ -20,3 +20,9 @@ export function clearMessage(game) {
   game.message = '';
   game.messageKey = null;
 }
+
+/** A new round: clear the message and tell the UI that earlier messages are stale. */
+export function startRound(game) {
+  clearMessage(game);
+  game.events.emit(GAME_EVENTS.ROUND_START, { round: game.currentRound ?? 1 });
+}

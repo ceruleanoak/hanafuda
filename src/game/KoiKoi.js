@@ -8,8 +8,7 @@ import { CARD_TYPES } from '../data/cards.js';
 import { AdvancedAI } from './AdvancedAI.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { GAME_EVENTS, EventChannel } from './events.js';
-import { say, clearMessage } from './messages.js';
-import { formatMessage } from '../data/copy.js';
+import { say, startRound } from './messages.js';
 import { createKoikoiState, displayScore, resolveScoring, scoreRound } from './koikoi/rulesCore.js';
 
 export class KoiKoi {
@@ -107,7 +106,7 @@ export class KoiKoi {
     this.drawnCardMatches = [];
     this.opponentPlayedCard = null; // Card opponent is currently playing
     this.gameOver = false;
-    clearMessage(this);
+    this.beginRound();
 
     // Reset koi-koi state for new round
     this.koikoiState = createKoikoiState();
@@ -465,8 +464,10 @@ export class KoiKoi {
     return ['koikoi.handPrompt', { month: handCard.month, matchCount }];
   }
 
-  getHandSelectionPrompt(handCard) {
-    return formatMessage(...this.handSelectionMessage(handCard)).text;
+  /** Per-round message state; every deal path (reset, Shop's custom hand) calls this. */
+  beginRound() {
+    this.announcedYaku = { player: null, opponent: null };
+    startRound(this);
   }
 
   /** Say something to the player: the words live in src/data/copy.js (A8). */
@@ -982,8 +983,16 @@ export class KoiKoi {
     return displayScore(Yaku.calculateScore(yaku), this.gameOptions?.get('autoDouble7Plus'));
   }
 
+  /**
+   * Say a seat's yaku once: a hand capture and the end-of-step check can both
+   * see the same set, and an unchanged set is not news.
+   */
   announceYaku(seat, yaku, roundEnds = false) {
-    this.say('koikoi.yaku', { seat, names: yaku.map(y => y.name), points: this.yakuDisplayScore(yaku), roundEnds });
+    const params = { seat, names: yaku.map(y => y.name), points: this.yakuDisplayScore(yaku), roundEnds };
+    const said = JSON.stringify(params);
+    if (this.announcedYaku[seat] === said) return;
+    this.announcedYaku[seat] = said;
+    this.say('koikoi.yaku', params);
   }
 
   /**

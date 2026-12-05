@@ -17,6 +17,7 @@ import { Deck } from './Deck.js';
 import { SakuraYaku } from './SakuraYaku.js';
 import { cardValue } from '../data/cardValues.js';
 import { GAME_EVENTS, EventChannel } from './events.js';
+import { say, startRound } from './messages.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 
 export class Sakura {
@@ -170,7 +171,7 @@ export class Sakura {
 
     // Game flow
     this.gameOver = false;
-    this.message = '';
+    startRound(this);
     this.roundEnded = false;
 
     this.deal();
@@ -264,9 +265,9 @@ export class Sakura {
 
     // Set initial message
     if (this.currentPlayerIndex === 0) {
-      this.message = 'Your turn! Select a card from your hand.';
+      say(this, 'sakura.selectHand');
     } else {
-      this.message = `Player ${this.currentPlayerIndex + 1}'s turn...`;
+      say(this, 'sakura.waiting', this.seat());
     }
   }
 
@@ -289,11 +290,7 @@ export class Sakura {
         this.players[this.dealerIndex].captured.push(...capturedCards);
         this.completedHikis[this.dealerIndex].push(month);
 
-        if (this.dealerIndex === 0) {
-          this.message = `Initial Hiki! You captured all 4 ${month} cards!`;
-        } else {
-          this.message = `Initial Hiki! Player ${this.dealerIndex + 1} captured all 4 ${month} cards!`;
-        }
+        say(this, 'sakura.initialHiki', { ...this.seat(this.dealerIndex), month });
 
         // Remove captured cards from field
         this.field = this.field.filter(c => c.month !== month);
@@ -332,11 +329,7 @@ export class Sakura {
           this.deck.cards.push(cardToTrade);
           this.deck.shuffle();
 
-          if (playerIndex === 0) {
-            this.message = `Chitsiobiki! You traded a ${month} card for a new card.`;
-          } else {
-            this.message = `Chitsiobiki! Player ${playerIndex + 1} traded a card.`;
-          }
+          say(this, 'sakura.chitsiobiki', { ...this.seat(playerIndex), month });
         }
       }
     }
@@ -692,7 +685,7 @@ export class Sakura {
         this.selectedCards = [];
         this.drawnCardMatches = [];
         this.phase = 'select_hand';
-        this.message = 'Gaji cancelled. Select a card from hand.';
+        say(this, 'sakura.gajiCancelled');
 
         return true;
       }
@@ -702,7 +695,7 @@ export class Sakura {
         clickedCard: card.name,
         selectedCard: this.selectedCards.length > 0 ? this.selectedCards[0].name : 'none'
       });
-      this.message = 'Choose a field card to capture with Gaji, or click Gaji again to deselect it.';
+      say(this, 'sakura.gajiChoose');
       return false;
     }
 
@@ -730,13 +723,13 @@ export class Sakura {
 
       // Set appropriate message based on matches
       if (matches.length === 0) {
-        this.message = 'Click the card again to place on field, or click a different card';
+        say(this, 'sakura.handNoMatch');
       } else if (matches.length === 1) {
-        this.message = `Click the ${matches[0].month} card to capture (or click again to place)`;
+        say(this, 'sakura.handOneMatch', { month: matches[0].month });
       } else if (matches.length === 2) {
-        this.message = 'Choose which matching card to capture';
+        say(this, 'sakura.handChoose');
       } else if (matches.length === 3) {
-        this.message = 'HIKI! Click any matching card to capture all 4';
+        say(this, 'sakura.handHiki');
       }
 
       return true;
@@ -764,13 +757,13 @@ export class Sakura {
 
         // Update message
         if (matches.length === 0) {
-          this.message = 'Click the card again to place on field, or click a different card';
+          say(this, 'sakura.handNoMatch');
         } else if (matches.length === 1) {
-          this.message = `Click the ${matches[0].month} card to capture (or click again to place)`;
+          say(this, 'sakura.handOneMatch', { month: matches[0].month });
         } else if (matches.length === 2) {
-          this.message = 'Choose which matching card to capture';
+          say(this, 'sakura.handChoose');
         } else if (matches.length === 3) {
-          this.message = 'HIKI! Click any matching card to capture all 4';
+          say(this, 'sakura.handHiki');
         }
 
         return true;
@@ -788,7 +781,7 @@ export class Sakura {
         this.playerCaptured.push(selectedCard, ...matches);
         this.field = this.field.filter(c => !matches.includes(c));
         this.completedHikis[0].push(selectedCard.month);
-        this.message = `HIKI! Captured all 4 ${selectedCard.month} cards!`;
+        say(this, 'sakura.hiki', { ...this.seat(0), month: selectedCard.month });
 
         // Update Gaji state if Hiki included Gaji
         if (matches.some(m => this.isGaji(m))) {
@@ -803,7 +796,7 @@ export class Sakura {
         return true;
       } else if (matches.length > 0) {
         // Matches exist - cannot place on field
-        this.message = 'You must match with a card on the field (matches available)';
+        say(this, 'sakura.mustMatch');
         return false;
       } else {
         // No matches - place card on field
@@ -811,7 +804,7 @@ export class Sakura {
         const selectedCard = this.selectedCards[0];
         this.playerHand = this.playerHand.filter(c => c.id !== selectedCard.id);
         this.field.push(selectedCard);
-        this.message = 'Card placed on field.';
+        say(this, 'sakura.placed', { ...this.seat(0), card: selectedCard });
         this.selectedCards = [];
         this.drawnCardMatches = [];
         this.proceedToDrawPhase();
@@ -842,7 +835,7 @@ export class Sakura {
     // Need a selected card (hand card or Gaji) to match
     if (!this.selectedCards || this.selectedCards.length === 0) {
       debugLogger.log('sakura', `⚠️ No selected card for field match`);
-      this.message = 'No card selected for matching';
+      say(this, 'sakura.selectHandFirst');
       return false;
     }
 
@@ -881,7 +874,7 @@ export class Sakura {
         fieldCardMonth: fieldCard.month,
         validMatches: this.drawnCardMatches.map(m => m.name)
       });
-      this.message = `Cards don't match! ${handCard.month} ≠ ${fieldCard.month}`;
+      say(this, 'sakura.wrongMonth', { card: handCard, fieldCard });
       return false;
     }
 
@@ -903,7 +896,7 @@ export class Sakura {
 
     this.selectedCards = [];
     this.drawnCardMatches = [];
-    this.message = `Captured ${fieldCard.month}!`;
+    say(this, 'sakura.capture', { ...this.seat(0), cards: [handCard, fieldCard] });
 
     this.proceedToDrawPhase();
     return true;
@@ -940,7 +933,7 @@ export class Sakura {
 
     // Add to field
     this.field.push(handCard);
-    this.message = 'Card placed on field.';
+    say(this, 'sakura.placed', { ...this.seat(0), card: handCard });
     this.selectedCards = [];
     this.drawnCardMatches = [];
 
@@ -969,14 +962,14 @@ export class Sakura {
       return;
     }
 
-    this.message = 'Drawing card from deck...';
+    say(this, 'sakura.drawing');
 
     // Wait for any ongoing animations to complete before drawing
     const proceedWithDraw = () => {
       // Draw card
       this.drawnCard = this.deck.draw();
       debugLogger.log('sakura', `🎴 Drew card: ${this.drawnCard.name} (ID: ${this.drawnCard.id})`);
-      this.message = `Drew ${this.drawnCard.month}...`;
+      say(this, 'sakura.drew', { ...this.seat(0), card: this.drawnCard });
 
       // Check if drawn card is Gaji
       if (this.isGaji(this.drawnCard)) {
@@ -996,7 +989,7 @@ export class Sakura {
       if (matches.length === 0) {
         // No match - add to field
         this.phase = 'show_drawn';
-        this.message = `Drew ${this.drawnCard.month} - No match, adding to field...`;
+        say(this, 'sakura.drew', { ...this.seat(0), card: this.drawnCard });
         debugLogger.log('sakura', `➕ No match - adding drawn card to field`);
 
         // Wait for drawn card to reach its position, then add to field
@@ -1005,7 +998,7 @@ export class Sakura {
           const cardToAdd = this.drawnCard;
           this.drawnCard = null; // Clear after animation completes
           this.field.push(cardToAdd);
-          this.message = 'No match. Card added to field.';
+          say(this, 'sakura.drawPlaced', { ...this.seat(0), card: cardToAdd });
 
           // Wait for card to animate to field before ending turn
           if (this.card3DManager) {
@@ -1026,7 +1019,7 @@ export class Sakura {
         // Single match - auto capture
         this.phase = 'show_drawn';
         const capturedCard = matches[0];
-        this.message = `Drew ${this.drawnCard.month} - Matching automatically...`;
+        say(this, 'sakura.drew', { ...this.seat(0), card: this.drawnCard });
 
         debugLogger.log('sakura', `✅ Auto-capturing ${capturedCard.name} with drawn card`);
 
@@ -1055,7 +1048,7 @@ export class Sakura {
 
                 this.playerCaptured.push(drawnCardRef, capturedCard);
                 this.field = this.field.filter(c => c.id !== capturedCard.id);
-                this.message = `Captured ${capturedCard.month}!`;
+                say(this, 'sakura.capture', { ...this.seat(0), cards: [drawnCardRef, capturedCard] });
 
                 // Update Gaji state if we captured Gaji
                 if (this.isGaji(capturedCard)) {
@@ -1077,7 +1070,7 @@ export class Sakura {
               this.drawnCard = null;
               this.playerCaptured.push(drawnCardRef, capturedCard);
               this.field = this.field.filter(c => c.id !== capturedCard.id);
-              this.message = `Captured ${capturedCard.month}!`;
+              say(this, 'sakura.capture', { ...this.seat(0), cards: [drawnCardRef, capturedCard] });
               if (this.isGaji(capturedCard)) {
                 this.gajiState.location = 'player_captured';
                 this.gajiState.isWildCard = false;
@@ -1092,7 +1085,7 @@ export class Sakura {
             this.drawnCard = null;
             this.playerCaptured.push(drawnCardRef, capturedCard);
             this.field = this.field.filter(c => c.id !== capturedCard.id);
-            this.message = `Captured ${capturedCard.month}!`;
+            say(this, 'sakura.capture', { ...this.seat(0), cards: [drawnCardRef, capturedCard] });
             if (this.isGaji(capturedCard)) {
               this.gajiState.location = 'player_captured';
               this.gajiState.isWildCard = false;
@@ -1109,7 +1102,7 @@ export class Sakura {
         // Fix: Instead of the block below, set:
         //   this.phase = 'select_drawn_match';
         //   this.drawnCardMatches = matches;
-        //   this.message = `Drew ${this.drawnCard.month} - Choose which card to capture`;
+        //   say(this, 'sakura.drew', ...) and let the player choose the capture
         // Then handle 'select_drawn_match' in selectFieldCard() (and selectCard() for the
         // 'field' owner branch) similarly to how KoiKoi.js handles it at phase 'select_drawn_match'.
         // Also update main.js field-card click handling to allow clicks in 'select_drawn_match'
@@ -1118,7 +1111,7 @@ export class Sakura {
         // Auto capture first match (standard rule) — INCORRECT, player should choose
         this.phase = 'show_drawn';
         const chosen = matches[0];
-        this.message = `Drew ${this.drawnCard.month} - Multiple matches, capturing first...`;
+        say(this, 'sakura.drew', { ...this.seat(0), card: this.drawnCard });
 
         debugLogger.log('sakura', `✅ Multiple matches - auto-capturing first: ${chosen.name}`);
 
@@ -1146,7 +1139,7 @@ export class Sakura {
 
                 this.playerCaptured.push(drawnCardRef, chosen);
                 this.field = this.field.filter(c => c.id !== chosen.id);
-                this.message = `Captured ${chosen.month}!`;
+                say(this, 'sakura.capture', { ...this.seat(0), cards: [drawnCardRef, chosen] });
 
                 if (this.isGaji(chosen)) {
                   debugLogger.log('sakura', `⚡ Gaji captured from field by drawn card (multi-match)`);
@@ -1167,7 +1160,7 @@ export class Sakura {
               this.drawnCard = null;
               this.playerCaptured.push(drawnCardRef, chosen);
               this.field = this.field.filter(c => c.id !== chosen.id);
-              this.message = `Captured ${chosen.month}!`;
+              say(this, 'sakura.capture', { ...this.seat(0), cards: [drawnCardRef, chosen] });
               if (this.isGaji(chosen)) {
                 this.gajiState.location = 'player_captured';
                 this.gajiState.isWildCard = false;
@@ -1182,7 +1175,7 @@ export class Sakura {
             this.drawnCard = null;
             this.playerCaptured.push(drawnCardRef, chosen);
             this.field = this.field.filter(c => c.id !== chosen.id);
-            this.message = `Captured ${chosen.month}!`;
+            say(this, 'sakura.capture', { ...this.seat(0), cards: [drawnCardRef, chosen] });
             if (this.isGaji(chosen)) {
               this.gajiState.location = 'player_captured';
               this.gajiState.isWildCard = false;
@@ -1223,7 +1216,7 @@ export class Sakura {
 
     if (playerCardsOfMonth.length === 4) {
       this.completedHikis[0].push(month);
-      this.message = `HIKI! Completed all 4 ${month} cards!`;
+      say(this, 'sakura.hiki', { ...this.seat(0), month });
     }
   }
 
@@ -1263,12 +1256,12 @@ export class Sakura {
       // Human player's turn
       debugLogger.log('sakura', `✋ Player ${this.currentPlayerIndex} (human) - select from hand`);
       this.phase = 'select_hand';
-      this.message = 'Your turn! Select a card from your hand.';
+      say(this, 'sakura.selectHand');
     } else {
       // AI player's turn
       debugLogger.log('sakura', `🤖 Player ${this.currentPlayerIndex} (AI) turn starting`);
       this.phase = 'opponent_turn';
-      this.message = "Opponent's turn...";
+      say(this, 'sakura.waiting', this.seat());
 
       // Wait for all animations to complete before opponent plays
       if (this.card3DManager) {
@@ -1367,7 +1360,7 @@ export class Sakura {
       this.gajiState.location = 'field';
       this.gajiState.isWildCard = false;
       this.gajiState.inSelection = false;
-      this.message = 'Gaji played but no valid targets. Card added to field.';
+      say(this, 'sakura.gajiNoTargets', { ...this.seat(0), drawn: false });
       this.proceedToDrawPhase();
       return;
     }
@@ -1376,7 +1369,7 @@ export class Sakura {
     this.selectedCards = [gajiCard];
     this.drawnCardMatches = validTargets;
     this.phase = 'gaji_selection';
-    this.message = 'Gaji! Choose any card to capture.';
+    say(this, 'sakura.gajiPick', { drawn: false });
 
     debugLogger.log('sakura', `⚡ Player can now manually select Gaji target`, {
       validTargetCount: validTargets.length
@@ -1408,7 +1401,7 @@ export class Sakura {
       debugLogger.log('sakura', `⚡ No valid targets for drawn Gaji - adding to field`);
       // No valid targets - Gaji goes to field
       this.phase = 'show_drawn';
-      this.message = 'Drew Gaji - No valid targets, adding to field...';
+      say(this, 'sakura.drew', { ...this.seat(0), card: this.drawnCard });
 
       setTimeout(() => {
         const gajiCardRef = this.drawnCard;
@@ -1416,7 +1409,7 @@ export class Sakura {
         this.field.push(gajiCardRef);
         this.gajiState.location = 'field';
         this.gajiState.isWildCard = false;
-        this.message = 'Drew Gaji but no valid targets. Card added to field.';
+        say(this, 'sakura.gajiNoTargets', { ...this.seat(0), drawn: true });
         this.endTurn();
       }, 900);
       return;
@@ -1426,7 +1419,7 @@ export class Sakura {
     this.selectedCards = [gajiCard]; // Store Gaji card for selectFieldCard
     this.drawnCardMatches = validTargets; // Store valid targets
     this.phase = 'gaji_selection';
-    this.message = 'Drew Gaji! Choose any card to capture.';
+    say(this, 'sakura.gajiPick', { drawn: true });
 
     debugLogger.log('sakura', `⚡ Player can now manually select target for drawn Gaji`, {
       validTargetCount: validTargets.length
@@ -1493,7 +1486,7 @@ export class Sakura {
       });
     }
 
-    this.message = `Gaji captured ${targetCard.month}!`;
+    say(this, 'sakura.gajiCapture', { ...this.seat(0), card: targetCard, drawn: false });
     this.selectedCards = [];
     this.drawnCardMatches = [];
 
@@ -1612,7 +1605,7 @@ export class Sakura {
             this.field.push(chosenCard);
             this.gajiState.location = 'field';
             this.gajiState.isWildCard = false;
-            this.message = `Player ${this.currentPlayerIndex + 1} played Gaji - no valid targets.`;
+            say(this, 'sakura.gajiNoTargets', { ...this.seat(), drawn: false });
 
             // Clear display after animation
             setTimeout(() => {
@@ -1646,7 +1639,7 @@ export class Sakura {
                 willReceiveBonus: true
               });
             }
-            this.message = `Player ${this.currentPlayerIndex + 1} used Gaji to capture ${bestTarget.month}!`;
+            say(this, 'sakura.gajiCapture', { ...this.seat(), card: bestTarget, drawn: false });
 
             // Keep card displayed while capture animation plays
             setTimeout(() => {
@@ -1668,7 +1661,7 @@ export class Sakura {
           // No match - place on field
           // Card will animate from opponentPlayedCard zone to field zone via Card3DManager
           this.field.push(chosenCard);
-          this.message = `Player ${this.currentPlayerIndex + 1} placed on field.`;
+          say(this, 'sakura.placed', { ...this.seat(), card: chosenCard });
 
           // Clear display zone and move to draw phase
           setTimeout(() => {
@@ -1682,7 +1675,7 @@ export class Sakura {
           const chosen = matches.length === 1 ? matches[0] : this.selectBestCapture(matches, this.currentPlayerIndex);
           currentPlayer.captured.push(chosenCard, chosen);
           this.field = this.field.filter(c => c.id !== chosen.id);
-          this.message = `Player ${this.currentPlayerIndex + 1} captured ${chosen.month}!`;
+          say(this, 'sakura.capture', { ...this.seat(), cards: [chosenCard, chosen] });
 
           // Keep card displayed while capture animation plays
           setTimeout(() => {
@@ -1714,7 +1707,7 @@ export class Sakura {
 
     // Show the draw phase - critical for visual feedback (similar to human player)
     this.phase = 'show_drawn';
-    this.message = `Player ${this.currentPlayerIndex + 1} drew ${this.drawnCard.month}...`;
+    say(this, 'sakura.drew', { ...this.seat(), card: this.drawnCard });
 
     // Check if Gaji
     if (this.isGaji(this.drawnCard)) {
@@ -1754,7 +1747,7 @@ export class Sakura {
         const drawnCardRef = this.drawnCard;
         this.drawnCard = null;
         this.field.push(drawnCardRef);
-        this.message = 'Opponent drew - no match.';
+        say(this, 'sakura.drawPlaced', { ...this.seat(), card: drawnCardRef });
 
         // Wait for card to animate to field before ending turn
         if (this.card3DManager) {
@@ -1796,7 +1789,7 @@ export class Sakura {
 
                 currentPlayer.captured.push(drawnCardRef, chosen);
                 this.field = this.field.filter(c => c.id !== chosen.id);
-                this.message = `Player ${this.currentPlayerIndex + 1} captured ${chosen.month}!`;
+                say(this, 'sakura.capture', { ...this.seat(), cards: [drawnCardRef, chosen] });
 
                 setTimeout(() => this.endTurn(), 500);
               };
@@ -1808,7 +1801,7 @@ export class Sakura {
               this.drawnCard = null;
               currentPlayer.captured.push(drawnCardRef, chosen);
               this.field = this.field.filter(c => c.id !== chosen.id);
-              this.message = `Opponent captured ${chosen.month}!`;
+              say(this, 'sakura.capture', { ...this.seat(), cards: [drawnCardRef, chosen] });
 
               // Wait for trick pile animation to complete
               this.card3DManager.waitForZoneAnimations('opponentTrick', () => {
@@ -1823,7 +1816,7 @@ export class Sakura {
             this.drawnCard = null;
             currentPlayer.captured.push(drawnCardRef, chosen);
             this.field = this.field.filter(c => c.id !== chosen.id);
-            this.message = `Player ${this.currentPlayerIndex + 1} captured ${chosen.month}!`;
+            say(this, 'sakura.capture', { ...this.seat(), cards: [drawnCardRef, chosen] });
             setTimeout(() => this.endTurn(), 500);
           }, 500);
         }
@@ -2019,7 +2012,7 @@ export class Sakura {
       this.field.push(gajiCard);
       this.gajiState.location = 'field';
       this.gajiState.isWildCard = false;
-      this.message = 'Opponent played Gaji - no valid targets.';
+      say(this, 'sakura.gajiNoTargets', { ...this.seat(), drawn: false });
 
       // Wait for animations to complete before draw phase
       if (this.card3DManager) {
@@ -2047,14 +2040,14 @@ export class Sakura {
         playerIndex: this.currentPlayerIndex,
         reason: 'Capturing November with Gaji: no bonus cards at end'
       });
-      this.message = `Player ${this.currentPlayerIndex + 1} used Gaji to capture ${bestTarget.month}!`;
+      say(this, 'sakura.gajiCapture', { ...this.seat(), card: bestTarget, drawn: false });
     } else {
       debugLogger.log('sakura', `✅ Player ${this.currentPlayerIndex + 1} Gaji used to capture ${bestTarget.month}`, {
         playerIndex: this.currentPlayerIndex,
         capturedMonth: bestTarget.month,
         willReceiveBonus: true
       });
-      this.message = `Player ${this.currentPlayerIndex + 1} used Gaji to capture ${bestTarget.month}!`;
+      say(this, 'sakura.gajiCapture', { ...this.seat(), card: bestTarget, drawn: false });
     }
 
     // Wait for animations to complete before draw phase
@@ -2078,7 +2071,7 @@ export class Sakura {
       this.field.push(gajiCard);
       this.gajiState.location = 'field';
       this.gajiState.isWildCard = false;
-      this.message = `Player ${this.currentPlayerIndex + 1} drew Gaji - no valid targets.`;
+      say(this, 'sakura.gajiNoTargets', { ...this.seat(), drawn: true });
       return;
     }
 
@@ -2099,14 +2092,14 @@ export class Sakura {
         playerIndex: this.currentPlayerIndex,
         reason: 'Capturing November with Gaji: no bonus cards at end'
       });
-      this.message = `Player ${this.currentPlayerIndex + 1} drew Gaji and captured ${bestTarget.month}!`;
+      say(this, 'sakura.gajiCapture', { ...this.seat(), card: bestTarget, drawn: true });
     } else {
       debugLogger.log('sakura', `✅ Player ${this.currentPlayerIndex + 1} drew Gaji, capturing ${bestTarget.month}`, {
         playerIndex: this.currentPlayerIndex,
         capturedMonth: bestTarget.month,
         willReceiveBonus: true
       });
-      this.message = `Player ${this.currentPlayerIndex + 1} drew Gaji and captured ${bestTarget.month}!`;
+      say(this, 'sakura.gajiCapture', { ...this.seat(), card: bestTarget, drawn: true });
     }
   }
 
@@ -2305,7 +2298,7 @@ export class Sakura {
         this.dealerIndex = (this.dealerIndex + 1) % this.playerCount;
       }
 
-      this.message = `Round ${this.currentRound} complete. Starting round ${this.currentRound + 1}...`;
+      say(this, 'sakura.roundComplete', { round: this.currentRound });
     }
   }
 
@@ -2316,53 +2309,14 @@ export class Sakura {
     this.gameOver = true;
     this.phase = 'game_over';
 
-    // Determine winner among all players
-    let winnerIndex = -1;
-    let winMessage = '';
+    // Victory scoring ranks by round wins; standard scoring by cumulative score
+    const tally = this.variants.victoryScoring ? 'wins' : 'score';
+    const totals = this.players.map(p => (this.variants.victoryScoring ? p.roundWins : p.matchScore));
+    const best = Math.max(...totals);
+    const leaders = totals.flatMap((total, index) => (total === best ? [index] : []));
+    const winner = leaders.length === 1 ? leaders[0] : -1;
 
-    if (this.variants.victoryScoring) {
-      // Victory Scoring: Winner determined by round wins
-      const maxWins = Math.max(...this.players.map(p => p.roundWins));
-      const winners = this.players
-        .map((p, idx) => ({ playerIndex: idx, roundWins: p.roundWins }))
-        .filter(p => p.roundWins === maxWins);
-
-      if (winners.length === 1) {
-        winnerIndex = winners[0].playerIndex;
-        if (winnerIndex === 0) {
-          winMessage = `You win the match! Final wins: `;
-        } else {
-          winMessage = `Player ${winnerIndex + 1} wins the match! Final wins: `;
-        }
-        // Add all players' win counts
-        const winCounts = this.players.map(p => p.roundWins).join(' - ');
-        winMessage += winCounts;
-      } else {
-        winMessage = `Match tied! Final wins: ${this.players.map(p => p.roundWins).join(' - ')}`;
-      }
-    } else {
-      // Standard Cumulative Scoring
-      const maxScore = Math.max(...this.players.map(p => p.matchScore));
-      const winners = this.players
-        .map((p, idx) => ({ playerIndex: idx, matchScore: p.matchScore }))
-        .filter(p => p.matchScore === maxScore);
-
-      if (winners.length === 1) {
-        winnerIndex = winners[0].playerIndex;
-        if (winnerIndex === 0) {
-          winMessage = `You win the match! Final score: `;
-        } else {
-          winMessage = `Player ${winnerIndex + 1} wins the match! Final score: `;
-        }
-        // Add all players' scores
-        const scores = this.players.map(p => p.matchScore).join(' - ');
-        winMessage += scores;
-      } else {
-        winMessage = `Match tied! Final score: ${this.players.map(p => p.matchScore).join(' - ')}`;
-      }
-    }
-
-    this.message = winMessage;
+    say(this, 'sakura.matchOver', { winner, players: this.players.length, tally, totals });
   }
 
   /**
@@ -2375,11 +2329,11 @@ export class Sakura {
     // Start the turn for the new round
     if (this.currentPlayerIndex === 0) {
       // Human player's turn - phase already set to 'select_hand' by reset()
-      this.message = 'Your turn! Select a card from your hand.';
+      say(this, 'sakura.selectHand');
     } else {
       // AI player's turn - automatically trigger after a delay
       debugLogger.log('sakura', `🤖 Starting Round ${this.currentRound}, Player ${this.currentPlayerIndex + 1} (AI) begins`);
-      this.message = `Player ${this.currentPlayerIndex + 1}'s turn...`;
+      say(this, 'sakura.waiting', this.seat());
       setTimeout(() => this.opponentTurn(), 1000);
     }
   }
@@ -2444,6 +2398,7 @@ export class Sakura {
       totalRounds: this.totalRounds,
       dealer: this.dealer,
       message: this.message,
+      messageKey: this.messageKey,
       gameOver: this.gameOver,
       roundEnded: this.roundEnded,
 
@@ -2463,6 +2418,11 @@ export class Sakura {
       deckCount: this.deck.count, // For renderer to display deck counter
       deck: this.deck // Include full deck object for Card3D system
     };
+  }
+
+  /** Seat params for copy keys: `{ player, players }` (src/data/copy.js). */
+  seat(player = this.currentPlayerIndex) {
+    return { player, players: this.players.length };
   }
 
   /** Subscribe to a game event (see events.js). Returns an unsubscribe function. */

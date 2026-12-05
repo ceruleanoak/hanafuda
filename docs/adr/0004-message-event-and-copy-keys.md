@@ -26,3 +26,9 @@ The wording was also spread across five game files, and cards were named by thei
 - Adding a kind, or changing the `MESSAGE` payload, changes the contract and needs an ADR.
 - `game.message` is now derived from the last `say()`. Tests that read it keep working, but its text is not the place to make decisions: use `messageKey`.
 - The help bar is a passive listener: it never drives the game.
+
+## Addendum (2026-12-04): all modes migrated, round start
+
+- Sakura, Hachi-Hachi and Match now say their messages too, so A8 is 0. `main.js` no longer polls `state.message`, and every mode's `getState()` carries `messageKey`.
+- Sakura and Hachi-Hachi number their seats. Their copy takes `{ player, players }` (seat index, player count), and `seatName()` in `copy.js` gives the table's label: You / Opponent (2 players), Opponent 1 / Opponent 2 (3 players), You / Opponent 1 / Ally / Opponent 2 (4 players, always teams)
+- **`GAME_EVENTS.ROUND_START`** is a new event with the payload `{ round }`. Koi-Koi, Shop, Sakura and Hachi-Hachi emit it through `startRound(game)` (`src/game/messages.js`): from `reset()`, and in Koi-Koi and Shop from `beginRound()`, which every deal path calls. Match emits it (round 1) when it lays out a new board. The help bar clears both message lines when it arrives, so an event from the last round doesn't stay up into the next deal. Stats stay.

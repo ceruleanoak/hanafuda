@@ -5,13 +5,14 @@
 
 import { Deck } from './Deck.js';
 import { EventChannel } from './events.js';
+import { say, startRound } from './messages.js';
 
 export class MatchGame {
   constructor(gameOptions = null) {
     this.deck = new Deck();
     this.gameOptions = gameOptions;
     this.audioManager = null; // Will be set by main.js
-    this.events = new EventChannel(); // game → UI events (events.js); Match emits none yet
+    this.events = new EventChannel(); // game → UI events (events.js)
     this.animationQueue = [];
     this.isAnimating = false;
 
@@ -80,6 +81,7 @@ export class MatchGame {
    * @param {number} viewportHeight - Viewport height for calculating positions
    */
   reset(viewportWidth = null, viewportHeight = null) {
+    startRound(this); // a new board: the last game's "Match!" events are stale
     this.deck.reset();
 
     // Stop any running timer
@@ -147,7 +149,7 @@ export class MatchGame {
     this.isProcessing = false;
     this.gameOver = false;
     this.winner = null;
-    this.message = 'Select a card to flip!';
+    say(this, 'match.selectCard');
 
     // Reset timer and scoring
     this.startTime = null;
@@ -227,7 +229,7 @@ export class MatchGame {
       this.isProcessing = true;
       this.checkMatch();
     } else {
-      this.message = 'Select another card!';
+      say(this, 'match.selectAnother');
     }
 
     return true;
@@ -248,10 +250,10 @@ export class MatchGame {
       if (this.bonusMultiplierEnabled) {
         // Bonus multiplier: 1x, 2x, 3x, 4x, etc. for consecutive matches
         matchScore = 100 * this.consecutiveMatches;
-        this.message = `Match found! ${card1.month} (+${matchScore} pts | ${this.consecutiveMatches}x combo!)`;
-      } else {
-        this.message = `Match found! ${card1.month}`;
       }
+      say(this, 'match.found', {
+        month: card1.month, points: matchScore, combo: this.consecutiveMatches, bonus: this.bonusMultiplierEnabled
+      });
 
       this.score += matchScore;
 
@@ -266,19 +268,19 @@ export class MatchGame {
         this.stopTimer();
         this.gameOver = true;
         this.winner = 'player';
-        this.message = `Congratulations! All cards matched in ${this.getFormattedTime()}!`;
+        say(this, 'match.complete', { time: this.getFormattedTime() });
 
         // Save high score
         this.saveHighScore();
       } else {
-        this.message = `${this.matchedCards.length} / 48 cards matched`;
+        say(this, 'match.selectCard'); // the matched count is in the help bar's stats
       }
 
       this.isProcessing = false;
     } else {
       // No match - reset consecutive matches and flip cards back after a delay
       this.consecutiveMatches = 0;
-      this.message = 'No match - cards will flip back';
+      say(this, 'match.noMatch');
 
       // In the real implementation, we'll use a timeout
       // For now, we'll set a flag that the renderer should handle
@@ -287,7 +289,7 @@ export class MatchGame {
         card2.state = 'facedown';
         this.flippedCards = [];
         this.isProcessing = false;
-        this.message = 'Select a card to flip!';
+        say(this, 'match.selectCard');
       }, 1500); // Wait 1.5 seconds before flipping back
     }
   }
@@ -386,6 +388,7 @@ export class MatchGame {
       gameOver: this.gameOver,
       winner: this.winner,
       message: this.message,
+      messageKey: this.messageKey,
       matchCount: this.matchedCards.length,
       totalCards: 48,
       cardScale: this.cardScale,

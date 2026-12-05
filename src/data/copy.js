@@ -8,8 +8,9 @@
  *   status - what the game is doing now (first line; stays up at least ~1s)
  *   event  - something that just happened (second line; queued, each ~1.2s)
  *
- * Seats are 'player' | 'opponent'. Wording is indexed by seat, never chosen
- * with a seat ternary (A5).
+ * Koi-Koi seats are 'player' | 'opponent'; wording is indexed by seat, never
+ * chosen with a seat ternary (A5). Sakura and Hachi-Hachi number their seats:
+ * `{ player, players }` is the seat index (0 = you) and the player count.
  */
 
 export const MESSAGE_KINDS = Object.freeze({ PROMPT: 'prompt', STATUS: 'status', EVENT: 'event' });
@@ -21,7 +22,21 @@ export const cardName = (card) => card.displayName ?? card.name;
 const SUBJECT = { player: 'You', opponent: 'Opponent' };
 const by = (forms) => (seat) => forms[seat];
 const holds = by({ player: 'You hold', opponent: 'Opponent holds' });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+const yourTurn = () => 'Your turn: pick a card from your hand';
+
+/**
+ * Name of a numbered seat, as the table labels it (Renderer trick piles, round
+ * summary): You, Opponent, Opponent 1… Four players are always two teams,
+ * You + Ally (seat 2) against Opponent 1 (seat 1) and Opponent 2 (seat 3).
+ */
+const TEAM_SEATS = ['You', 'Opponent 1', 'Ally', 'Opponent 2'];
+export function seatName(player, players) {
+  if (player === 0) return 'You';
+  if (players === 4) return TEAM_SEATS[player];
+  return players === 2 ? 'Opponent' : `Opponent ${player}`;
+}
+const who = ({ player, players }) => seatName(player, players);
 
 function cardList(cards) {
   const months = new Set(cards.map(c => c.month));
@@ -46,7 +61,7 @@ const winnerText = by({ player: 'You win', opponent: 'Opponent wins', none: "It'
 
 export const COPY = Object.freeze({
   // Koi-Koi (and Shop, which plays the same turns)
-  'koikoi.selectHand': { kind: PROMPT, text: () => 'Your turn: pick a card from your hand' },
+  'koikoi.selectHand': { kind: PROMPT, text: yourTurn },
   'koikoi.celebrateAvailable': {
     kind: PROMPT,
     text: ({ month }) => `Your turn: you hold the fourth ${month} card - play it to take all four`
@@ -120,6 +135,115 @@ export const COPY = Object.freeze({
   },
   'koikoi.shobu': { kind: EVENT, text: ({ seat }) => `${SUBJECT[seat]} called Shobu: the round ends` },
   'koikoi.koikoi': { kind: EVENT, text: ({ seat }) => `${SUBJECT[seat]} called Koi-Koi: play continues` },
+
+  // Sakura
+  'sakura.selectHand': { kind: PROMPT, text: yourTurn },
+  'sakura.waiting': { kind: STATUS, text: (p) => `${who(p)}'s turn…` },
+  'sakura.handNoMatch': {
+    kind: PROMPT,
+    text: () => 'No match on the field - click the card again to place it, or pick another'
+  },
+  'sakura.handOneMatch': {
+    kind: PROMPT,
+    text: ({ month }) => `Click the ${month} card to take it (or click your card again to place it)`
+  },
+  'sakura.handChoose': { kind: PROMPT, text: () => 'Choose which matching card to take' },
+  'sakura.handHiki': { kind: PROMPT, text: () => 'Hiki! Click any matching card to take all four' },
+  'sakura.mustMatch': { kind: PROMPT, text: () => 'A card on the field matches - you must take it' },
+  'sakura.selectHandFirst': { kind: PROMPT, text: () => 'Select a card from your hand first' },
+  'sakura.wrongMonth': {
+    kind: PROMPT,
+    text: ({ card, fieldCard }) => `Cards must match by month: ${card.month} ≠ ${fieldCard.month}`
+  },
+  'sakura.gajiChoose': {
+    kind: PROMPT,
+    text: () => 'Choose a field card to take with the Gaji, or click the Gaji again to put it back'
+  },
+  'sakura.gajiCancelled': { kind: PROMPT, text: () => 'Gaji put back: pick a card from your hand' },
+  'sakura.gajiPick': {
+    kind: PROMPT,
+    text: ({ drawn }) => `${drawn ? 'You drew the Gaji' : 'Gaji'}: choose any card on the field to take`
+  },
+  'sakura.drawing': { kind: STATUS, text: () => 'Drawing from the deck…' },
+  'sakura.drew': { kind: STATUS, text: (p) => `${who(p)} drew ${cardName(p.card)}…` },
+  'sakura.roundComplete': {
+    kind: STATUS,
+    text: ({ round }) => `Round ${round} complete. Round ${round + 1} starting…`
+  },
+  'sakura.matchOver': {
+    kind: STATUS,
+    text: ({ winner, players, tally, totals }) => {
+      const result = winner < 0 ? 'Match tied!'
+        : `${seatName(winner, players)} ${winner === 0 ? 'win' : 'wins'} the match!`;
+      return `${result} Final ${tally}: ${totals.join(' - ')}`;
+    }
+  },
+  'sakura.capture': { kind: EVENT, text: (p) => `${who(p)} took ${cardList(p.cards)}` },
+  'sakura.placed': { kind: EVENT, text: (p) => `${who(p)} placed ${cardName(p.card)} on the field` },
+  'sakura.drawPlaced': {
+    kind: EVENT,
+    text: (p) => `${who(p)} drew ${cardName(p.card)}: no match, it goes to the field`
+  },
+  'sakura.hiki': { kind: EVENT, text: (p) => `Hiki! ${who(p)} took all four ${p.month} cards` },
+  'sakura.initialHiki': {
+    kind: EVENT,
+    text: (p) => `Hiki at the deal! ${who(p)} took all four ${p.month} cards`
+  },
+  'sakura.chitsiobiki': {
+    kind: EVENT,
+    text: (p) => `Chitsiobiki! ${who(p)} traded ${p.player === 0 ? `a ${p.month} card` : 'a card'} for a new one`
+  },
+  'sakura.gajiNoTargets': {
+    kind: EVENT,
+    text: (p) => `${who(p)} ${p.drawn ? 'drew' : 'played'} the Gaji: nothing to take, it goes to the field`
+  },
+  'sakura.gajiCapture': {
+    kind: EVENT,
+    text: (p) => `${who(p)} ${p.drawn ? 'drew the Gaji and took' : 'used the Gaji to take'} ${cardName(p.card)}`
+  },
+
+  // Hachi-Hachi
+  'hachihachi.selectHand': { kind: PROMPT, text: yourTurn },
+  'hachihachi.handNoMatch': {
+    kind: PROMPT,
+    text: () => 'No match on the field - click the card again to place it, or pick another'
+  },
+  'hachihachi.handMatch': {
+    kind: PROMPT,
+    text: ({ month }) => `Click a matching ${month} card to take it, or click your card again to place it`
+  },
+  'hachihachi.mustMatch': {
+    kind: PROMPT,
+    text: ({ count }) => `You must match a card on the field (${plural(count, 'match', 'matches')} available)`
+  },
+  'hachihachi.wrongMonth': {
+    kind: PROMPT,
+    text: ({ card, fieldCard }) =>
+      `Cards must match by month: ${cardName(card)} (${card.month}) can't take ${cardName(fieldCard)} (${fieldCard.month})`
+  },
+  'hachihachi.drewChoose': {
+    kind: PROMPT,
+    text: ({ card }) => `Drew ${cardName(card)}: choose which card to match`
+  },
+  'hachihachi.dekiyakuDecision': {
+    kind: PROMPT,
+    text: () => 'Dekiyaku! Choose SHOUBU (end the round) or SAGE (keep playing)'
+  },
+  'hachihachi.opponentPlays': { kind: STATUS, text: (p) => `${who(p)} plays ${cardName(p.card)}…` },
+  'hachihachi.gameOver': { kind: STATUS, text: () => 'Game over!' },
+  'hachihachi.placed': { kind: EVENT, text: (p) => `${who(p)} placed ${cardName(p.card)} on the field` },
+  'hachihachi.hiki': { kind: EVENT, text: (p) => `Hiki! ${who(p)} took all four ${p.month} cards` },
+
+  // Match
+  'match.selectCard': { kind: PROMPT, text: () => 'Select a card to flip' },
+  'match.selectAnother': { kind: PROMPT, text: () => 'Select another card' },
+  'match.found': {
+    kind: EVENT,
+    text: ({ month, points, combo, bonus }) =>
+      `Match! ${month}` + (bonus ? ` (+${points} pts, ${combo}x combo)` : '')
+  },
+  'match.noMatch': { kind: STATUS, text: () => 'No match: the cards flip back' },
+  'match.complete': { kind: STATUS, text: ({ time }) => `All cards matched in ${time}!` },
 
   // Shop
   'shop.bonus': {

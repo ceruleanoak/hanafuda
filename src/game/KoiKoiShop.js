@@ -308,6 +308,7 @@ export class KoiKoiShop extends KoiKoi {
     this.matches = [];
     this.selectedMatch = null;
     this.gameOver = false;
+    this.beginRound();
     this.gameOverMessage = '';
     this.playerFieldDiscards = 0; // Reset field discard counter
 
