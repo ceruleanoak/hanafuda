@@ -58,4 +58,4 @@ Hachi-Hachi used its own press path; it now uses the `play` rules that the other
 - Cards outside the player's hand and the field (opponent hands, piles, deck) can no longer be picked up and dragged around; they went back on release anyway.
 - A field card pressed in `select_hand` is ignored up front instead of being refused by `selectCard`.
 
-A2 goes from 26 to 19: the four input branches, plus the Sakura gaji pulse and the Match floating-text update and render. The gaji pulse now follows the `gaji_selection` phase, which only Sakura has. It also stops when the player leaves Sakura mid-selection; before, it kept pulsing.
+A2 goes from 26 to 19: the four input branches, plus the Sakura gaji pulse and the Match floating-text update and render. The gaji pulse now follows the `gaji_selection` phase, which only Sakura has. It also stops when the player leaves Sakura mid-selection, for any mode; before, it kept pulsing. (As merged in 6b it stopped only on a switch to another `play` mode; the #162 follow-up stops it for `flip` too.)
