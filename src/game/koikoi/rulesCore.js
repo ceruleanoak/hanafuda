@@ -157,3 +157,14 @@ export function scoreRound({ baseScores, state, options }) {
 
   return { scores, breakdowns, winner, lastRoundWinner };
 }
+
+/**
+ * Who leads a round. Round 1: the seat drawn for the game. Later rounds: the
+ * loser of the last round leads; after a draw the previous leader leads again.
+ */
+export function firstPlayer({ currentRound, firstPlayerThisGame, lastRoundWinner, currentPlayer }) {
+  if (currentRound === 1) return firstPlayerThisGame;
+  if (lastRoundWinner === 'player') return 'opponent';
+  if (lastRoundWinner === 'opponent') return 'player';
+  return currentPlayer || firstPlayerThisGame;
+}

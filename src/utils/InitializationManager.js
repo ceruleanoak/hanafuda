@@ -284,7 +284,7 @@ export class InitializationManager {
       }
     } else {
       // Legacy 2-player format
-      const expectedHandSize = gameState.playerHand?.length || 8;
+      const expectedHandSize = gameState.playerHand?.length ?? 0; // both 0 before the first deal (#193)
       if (gameState.opponentHand && gameState.opponentHand.length !== expectedHandSize) {
         errors.push(`Hand size mismatch: player has ${expectedHandSize}, opponent has ${gameState.opponentHand.length}`);
       }
