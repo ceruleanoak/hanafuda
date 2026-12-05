@@ -50,6 +50,7 @@ export class CardInput {
     this.dragStartY = -1;
     this.isDragging = false;       // the press has moved past DRAG_THRESHOLD
     this.dropTargetCard3D = null;  // matching field card under the dragged card
+    this.pointerId = undefined;    // the pointer holding the press
 
     this.selectedCard3D = null;    // hand card selected for click-to-match (stays raised)
 
@@ -67,12 +68,17 @@ export class CardInput {
     return this.getMode().input;
   }
 
+  /**
+   * Pointer events cover mouse, pen and touch (BUG-11). A press captures the
+   * pointer, so the release arrives even outside the canvas (#206).
+   */
   attach() {
-    this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
-    this.canvas.addEventListener('mousemove', (e) => this.handleMouseMove(e));
-    this.canvas.addEventListener('mouseup', (e) => this.handleMouseUp(e));
+    this.canvas.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
+    this.canvas.addEventListener('pointermove', (e) => this.handlePointerMove(e));
+    this.canvas.addEventListener('pointerup', (e) => this.handlePointerUp(e));
+    this.canvas.addEventListener('pointercancel', (e) => this.handlePointerLeave(e));
+    this.canvas.addEventListener('pointerleave', (e) => this.handlePointerLeave(e));
     this.canvas.addEventListener('dblclick', (e) => this.handleDoubleClick(e));
-    this.canvas.addEventListener('mouseleave', () => this.handleMouseLeave());
   }
 
   toCanvas(event) {
@@ -82,7 +88,17 @@ export class CardInput {
 
   // ---------------------------------------------------------------- gestures
 
-  handleMouseDown(event) {
+  /**
+   * One press at a time: while a card is pressed, other pointers (a second
+   * finger) are ignored, so they can't take over or strand it.
+   */
+  isOtherPointer(event) {
+    return this.draggedCard3D !== null && this.pointerId !== undefined &&
+      event?.pointerId !== undefined && event.pointerId !== this.pointerId;
+  }
+
+  handlePointerDown(event) {
+    if (this.draggedCard3D) return; // a press is already in progress
     const { x, y } = this.toCanvas(event);
 
     if (this.input.style === INPUT_STYLES.FLIP) {
@@ -124,7 +140,16 @@ export class CardInput {
     this.dragStartX = x;
     this.dragStartY = y;
     this.isDragging = false; // becomes true once the pointer moves
-    card3D.isDragging = true;
+    this.pointerId = event.pointerId;
+    // card3D.isDragging (the held layer) waits for the drag threshold, so a
+    // plain click doesn't lift the card (#206)
+    if (event.pointerId !== undefined && this.canvas.setPointerCapture) {
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // The pointer is already gone: pointerleave cancels the press instead
+      }
+    }
   }
 
   /** Which cards a press may pick up in each select phase. */
@@ -145,7 +170,8 @@ export class CardInput {
     }
   }
 
-  handleMouseMove(event) {
+  handlePointerMove(event) {
+    if (this.isOtherPointer(event)) return;
     const { x, y } = this.toCanvas(event);
     this.hoverX = x;
     this.hoverY = y;
@@ -154,6 +180,7 @@ export class CardInput {
 
     if (!this.isDragging && Math.hypot(x - this.dragStartX, y - this.dragStartY) > DRAG_THRESHOLD) {
       this.isDragging = true;
+      this.draggedCard3D.isDragging = true;
       debugLogger.log('gameState', `Started dragging: ${this.draggedCardData.name}`, null);
     }
 
@@ -165,11 +192,19 @@ export class CardInput {
     }
   }
 
-  handleMouseUp(event) {
+  handlePointerUp(event) {
+    if (this.isOtherPointer(event)) return;
+    if (event.pointerType === 'touch') {
+      // A finger has no hover: don't leave the last touched card lifted
+      this.hoverX = -1;
+      this.hoverY = -1;
+    }
     if (!this.draggedCard3D) return;
     const { x, y } = this.toCanvas(event);
 
-    if (!this.isDragging) {
+    if (this.isOutsideBoard(x, y)) {
+      this.cancelDrag(); // released outside the canvas (pointer capture)
+    } else if (!this.isDragging) {
       this.releaseClick();
     } else if (this.dropTargetCard3D) {
       this.dropOnMatch();
@@ -180,12 +215,36 @@ export class CardInput {
     }
   }
 
-  handleMouseLeave() {
+  /**
+   * Pointer left the canvas or the browser took it over. With pointer capture
+   * a press doesn't get here until it ends; without it (or on pointercancel)
+   * any press, dragged or not, is cancelled so it can't linger (#206).
+   */
+  handlePointerLeave(event) {
+    if (this.isOtherPointer(event)) return;
     this.hoverX = -1;
     this.hoverY = -1;
-    if (this.isDragging) {
+    if (this.draggedCard3D) {
       this.cancelDrag();
     }
+  }
+
+  isOutsideBoard(x, y) {
+    return x < 0 || y < 0 || x > this.renderer.displayWidth || y > this.renderer.displayHeight;
+  }
+
+  /** True when the game already has this hand card selected. */
+  isSelected(card) {
+    return this.game.getState().selectedCards?.[0]?.id === card.id;
+  }
+
+  /**
+   * Select a hand card for a drop. A card already selected by an earlier
+   * click stays selected: selecting it again means "place it", which the
+   * game refuses while it has a match (BUG-07).
+   */
+  selectForDrop(card) {
+    return this.isSelected(card) || this.game.selectCard(card, 'player');
   }
 
   /** A drag released over a matching field card: play the hand card onto it. */
@@ -194,17 +253,24 @@ export class CardInput {
     debugLogger.log('gameState', `Card dropped on match: ${this.draggedCardData.name} → ${target.cardData.name}`, null);
     target.targetScale = target.baseScale;
 
-    // Select the hand card, then the field card
-    if (this.game.selectCard(this.draggedCardData, 'player')) {
+    // Select the hand card (unless an earlier click did), then the field card
+    let played = false;
+    if (this.selectForDrop(this.draggedCardData)) {
       const phase = this.game.getState().phase;
       if (phase === 'select_field' || phase === 'gaji_selection') {
-        this.game.selectCard(target.cardData, 'field');
+        played = this.game.selectCard(target.cardData, 'field');
+      } else {
+        played = true; // the selection itself played the card (bomb, multi-play)
       }
       this.onChange();
     }
 
-    this.endPress();
-    this.clearSelected();
+    if (played) {
+      this.endPress();
+      this.clearSelected();
+    } else {
+      this.cancelDrag(); // never leave the card where it was dropped (BUG-07)
+    }
   }
 
   /** A drag released away from any match: place the card on the field if it has no match. */
@@ -224,16 +290,27 @@ export class CardInput {
     }
 
     debugLogger.log('gameState', `Card dragged to field: ${this.draggedCardData.name}`, null);
-    if (this.game.selectCard(this.draggedCardData, 'player')) {
-      const placed = this.game.placeCardOnField(this.draggedCardData);
-      debugLogger.log('gameState', placed ? `✅ Card placed on field` : `❌ Failed to place card`, null);
+    let placed = false;
+    if (this.selectForDrop(this.draggedCardData)) {
+      const phase = this.game.getState().phase;
+      if (phase === 'select_field') {
+        placed = this.game.placeCardOnField(this.draggedCardData);
+        debugLogger.log('gameState', placed ? `✅ Card placed on field` : `❌ Failed to place card`, null);
+      } else {
+        // Out of the select phases, the selection itself played the card
+        // (bomb pass, gaji with no targets); still selecting (gaji targets)
+        // means it wasn't, and it goes home
+        placed = !SELECT_PHASES.has(phase);
+      }
       this.onChange();
+    }
+
+    if (placed) {
+      this.endPress();
+      this.clearSelected();
     } else {
       this.cancelDrag();
     }
-
-    this.endPress();
-    this.clearSelected();
   }
 
   /** A press released without dragging: a click. */
@@ -318,6 +395,7 @@ export class CardInput {
     this.draggedCardData = null;
     this.isDragging = false;
     this.dropTargetCard3D = null;
+    this.pointerId = undefined;
   }
 
   /** Cancel a press or drag and send the card back home. */
@@ -397,6 +475,9 @@ export class CardInput {
   update(deltaTime) {
     this.updateCardHoverState();
     if (this.input.style === INPUT_STYLES.FLIP) {
+      // updateUI doesn't sync a flip mode, so a gaji pulse left over from
+      // Sakura is stopped here
+      if (this.gajiPulseCard3D) this.stopGajiPulse();
       this.flip.update(deltaTime);
     }
   }
