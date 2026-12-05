@@ -358,21 +358,21 @@ export class KoiKoi {
       return false;
     }
 
+    // A bomb card is discarded as a pass, also when it replaces a selected
+    // hand card: selecting it then clicking it again placed it (#204)
+    const choosingHand = this.phase === 'select_hand' || this.phase === 'select_field';
+    if (owner === 'player' && choosingHand && this.isBombCard(card)) {
+      const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
+      if (cardIndex < 0) return false;
+      this.playerHand.splice(cardIndex, 1);
+      this.selectedCards = [];
+      this.say('koikoi.bombPass', { seat: 'player' });
+      this.drawPhase();
+      return true;
+    }
+
     // Select card from hand
     if (this.phase === 'select_hand' && owner === 'player') {
-      // Check if this is a bomb card
-      if (this.isBombCard(card)) {
-        // Bomb card - discard it and go to draw phase
-        const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
-        if (cardIndex >= 0) {
-          this.playerHand.splice(cardIndex, 1);
-          this.say('koikoi.bombPass', { seat: 'player' });
-          this.drawPhase();
-          return true;
-        }
-        return false;
-      }
-
       // Check for bomb variation automatic multi-play (4 cards total)
       if (this.gameOptions && this.gameOptions.get('bombVariationEnabled')) {
         const bombResult = this.checkAndExecuteBombPlay(card, 'player');
