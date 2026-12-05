@@ -263,6 +263,7 @@ main {
   display: block;
   background: hsl(137, 44%, 27%);
   cursor: pointer;
+  touch-action: none; /* touch drags move cards, not the page (#162 BUG-11) */
   image-rendering: crisp-edges;
   position: absolute;
   top: 0;

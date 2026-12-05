@@ -1247,12 +1247,14 @@ export class Sakura {
 
     debugLogger.log('sakura', `👥 Advanced to player ${this.currentPlayerIndex}`);
 
-    // Check if current player has cards in hand
-    if (this.players[this.currentPlayerIndex].hand.length === 0) {
+    // A human seat with an empty hand only draws; an AI seat always goes through
+    // opponentTurn, which draws for that seat when its hand is empty (#195)
+    const next = this.players[this.currentPlayerIndex];
+    if (next.isHuman && next.hand.length === 0) {
       debugLogger.log('sakura', `⚠️ Player ${this.currentPlayerIndex} has no cards - draw phase only`);
       this.phase = 'drawing';
       this.proceedToDrawPhase();
-    } else if (this.players[this.currentPlayerIndex].isHuman) {
+    } else if (next.isHuman) {
       // Human player's turn
       debugLogger.log('sakura', `✋ Player ${this.currentPlayerIndex} (human) - select from hand`);
       this.phase = 'select_hand';
