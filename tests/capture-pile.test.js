@@ -144,3 +144,48 @@ test('a 4-card capture lands the last 2 in the peeks and the rest on the pile', 
   capture(manager, state, [A, B, C, D]);
   assert.deepEqual([at(A), at(B), at(C), at(D)], [pile, pile, middle, top]);
 });
+
+test('a field card captured while still moving takes the capture flight, then one slide', () => {
+  const { manager, state } = table();
+  const [A, B, C, D, E, F] = HANAFUDA_DECK.slice(0, 6);
+  const [pile, middle, top] = pileSpots(manager);
+  const card = (c) => manager.cards.get(c.id);
+  const at = (c) => key(card(c));
+
+  capture(manager, state, [A, B]);
+  // C and D are mid-tween on the field when they are captured
+  card(C).tweenTo({ x: card(C).x + 5, y: card(C).y }, 300);
+  card(D).tweenTo({ x: card(D).x + 5, y: card(D).y }, 300);
+  for (const c of [C, D]) state.field.splice(state.field.indexOf(c), 1);
+  state.playerCaptured.push(C, D);
+  manager.synchronize(state);
+  for (const c of [C, D]) {
+    assert.ok(card(c).inTransit, 'capture flight, off the table');
+    assert.equal(card(c).previousZone, null);
+  }
+  for (const c of manager.cards.values()) c.update(10);
+  assert.deepEqual([at(B), at(C), at(D)], [pile, middle, top]);
+
+  // The next capture only slides C and D within the pile, on the table
+  capture(manager, state, [E, F]);
+  for (const c of [C, D]) assert.equal(card(c).inTransit, false);
+  assert.deepEqual([at(C), at(D), at(E), at(F)], [pile, pile, middle, top]);
+});
+
+test('a pile card still moving when the pile shifts again ends on its new spot', () => {
+  const { manager, state } = table();
+  const [A, B, C, D, E, F] = HANAFUDA_DECK.slice(0, 6);
+  const [pile, middle, top] = pileSpots(manager);
+  const at = (c) => key(manager.cards.get(c.id));
+
+  capture(manager, state, [A, B]);
+  // C,D captured, then E,F before anything lands
+  for (const c of [C, D]) state.field.splice(state.field.indexOf(c), 1);
+  state.playerCaptured.push(C, D);
+  manager.synchronize(state);
+  for (const c of manager.cards.values()) c.update(0.05);
+  capture(manager, state, [E, F]);
+  for (const c of manager.cards.values()) c.update(10);
+
+  assert.deepEqual([at(A), at(B), at(C), at(D), at(E), at(F)], [pile, pile, pile, pile, middle, top]);
+});

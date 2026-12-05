@@ -606,7 +606,11 @@ export class Card3DManager {
 
       // Trigger animation if needed
       if (animate) {
-        if (card3D.animationMode === 'idle') {
+        // A card arriving in a pile while it is still moving (e.g. a field card in a
+        // field relayout tween) takes the capture flight, not a pile slide (#176)
+        const arrivingInPile = config.type === 'pile' &&
+          cardPreviousZone !== undefined && cardPreviousZone !== null && cardPreviousZone !== zone;
+        if (card3D.animationMode === 'idle' || arrivingInPile) {
           // cardPreviousZone already captured above before any zone mutations
           // Determine if this is a trick zone capture
           const isTrickZone = zone.includes('Trick');
