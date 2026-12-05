@@ -235,8 +235,7 @@ export class Card3DManager {
       card3D.opacity = 1.0;
 
       // Animate to the exact home position, off the table until it lands
-      card3D.beginTransit();
-      card3D.tweenTo(
+      card3D.flyTo(
         {
           x: targetX,
           y: targetY,
@@ -732,6 +731,9 @@ export class Card3DManager {
           } else {
             card3D.tweenTo({ x: pos.x, y: pos.y, z: pos.z }, this.getAnimationDuration(card3D, pos), 'easeInOutCubic');
           }
+        } else if (cardPreviousZone !== undefined && cardPreviousZone !== null && cardPreviousZone !== zone) {
+          // A card that changes zone while already moving is off the table too (#212)
+          card3D.beginTransit();
         }
         // Any other card already animating (tween or spring) continues
       } else {

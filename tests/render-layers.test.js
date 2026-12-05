@@ -160,6 +160,33 @@ test('field cards dealt by the opening toss are in transit until they land', () 
   assert.ok(cards.every((c) => !c.inTransit && c.getLift() === 0), 'landed');
 });
 
+test('a card that changes zone while already moving is in transit until it lands (#212)', () => {
+  const manager = managerWith();
+  const a = card(0, 1);
+  manager.cards.set(a.id, a);
+  manager.assignToZone(a, 'player0Hand', false);
+  a.tweenTo({ x: a.x + 20, y: a.y }, 300); // still sliding in the hand
+
+  manager.moveCardToZone(a, 'field');
+  manager.updateDirtyZones();
+  assert.equal(a.inTransit, true);
+  assert.ok(a.getLift() >= LIFT.TRANSIT, 'casts the transit shadow');
+  for (let i = 0; i < 200; i++) a.update(0.016);
+  assert.equal(a.inTransit, false, 'landed');
+});
+
+test('flyTo is in transit until the card lands (#212)', () => {
+  const c = card(0, 1);
+  c.homeZone = 'player0Hand';
+  c.setLayer(RENDER_LAYERS.HAND);
+  c.flyTo({ x: 300, y: 200, z: 40, rotation: 1 }, 500, 'easeOutCubic');
+  assert.equal(c.inTransit, true);
+  assert.ok(c.getLift() >= LIFT.TRANSIT);
+  finishTween(c);
+  assert.equal(c.inTransit, false);
+  assert.equal(c.getLift(), 0);
+});
+
 function managerWith(playerCount = 2) {
   const manager = new Card3DManager(1280, 800, playerCount);
   return manager;

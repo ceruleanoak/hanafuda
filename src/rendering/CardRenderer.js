@@ -574,8 +574,9 @@ export class CardRenderer {
   /**
    * Draw a soft shadow under a lifted, off-table card: held, presented or in
    * transit (#174, #210). The higher the lift, the larger, softer and further
-   * offset the shadow, so a held card reads as higher than one in transit. Only the shadow is drawn:
-   * the shape is filled far off-canvas and the shadow offset brings it back.
+   * offset the shadow, so a held card reads as higher than one in transit.
+   * Only the shadow is drawn: the shape is filled far off-canvas and the
+   * shadow offset brings it back.
    *
    * Canvas shadow offsets and blur are in device pixels and ignore the current
    * transform (devicePixelRatio scale, browser zoom, card rotation). So the

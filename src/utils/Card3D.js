@@ -602,6 +602,17 @@ export class Card3D {
   }
 
   /**
+   * Tween off the table: the card is in transit, and casts a shadow, until it
+   * lands (#212). Same arguments as tweenTo. The showcases in main.js fly the
+   * whole deck and use plain tweenTo: 48 blurred shadows at once drop the
+   * frame rate to about 10 fps.
+   */
+  flyTo(...tweenArgs) {
+    this.beginTransit();
+    this.tweenTo(...tweenArgs);
+  }
+
+  /**
    * The card has left one zone for another and is off the table until it
    * lands (settleLayer). Relayouts within a zone don't count.
    */
