@@ -235,7 +235,7 @@ debugLogger.log('gameState', message, data)   // Game logic events
 
 ### Layout Manager Zone Configs
 Each zone has:
-- `type`: 'stack', 'row', 'grid', 'fan', 'arc'
+- `type`: 'stack', 'row', 'grid', 'fan', 'arc', 'pile' (trick piles: last 3 captured visible, newest on top, #176)
 - `position` or `anchorPoint`: Fixed position in viewport
 - `spacing`: Distance between cards
 - `faceUp`: 0 (face down) or 1 (face up)

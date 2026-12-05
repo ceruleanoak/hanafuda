@@ -615,11 +615,15 @@ export class Card3DManager {
           // A card is being captured if: previousZone is explicitly set (not null/undefined) AND it's different from the current zone
           const isBeingCaptured = cardPreviousZone !== undefined && cardPreviousZone !== null && cardPreviousZone !== zone;
 
-          // For trick pile cards that are already in the trick pile, snap immediately (static repositioning)
-          // Only animate if card is being CAPTURED from another zone (hand or field)
+          // A card already in its trick pile is only shifting within the pile (#176):
+          // a peeking card slides onto the pile slot in one short tween, on the table
+          // (no transit). A hidden card that keeps its spot only changes z, so it snaps.
           if (isTrickZone && cardCurrentlyInTrickZone && !isBeingCaptured) {
-            // Card is in trick pile AND not being captured = just repositioning, snap immediately
-            card3D.snapToHome();
+            if (Math.abs(card3D.x - pos.x) < 0.5 && Math.abs(card3D.y - pos.y) < 0.5) {
+              card3D.snapToHome();
+            } else {
+              card3D.tweenTo({ x: pos.x, y: pos.y, z: pos.z }, this.getAnimationDuration(card3D, pos), 'easeInOutCubic');
+            }
           } else {
             // Animate the card using AnimationPipeline for automatic stage detection
             // For display zones without a previous zone, default to deck as source
@@ -714,8 +718,18 @@ export class Card3DManager {
               }
             }
           }
+        } else if (config.type === 'pile' && card3D.animationMode === 'tween' && card3D.tweenTarget) {
+          // A pile card still moving when the pile shifts again ends on its new spot:
+          // a slide restarts from where it is, a capture in flight keeps its arc and
+          // only moves its end point (at most one peek offset).
+          if (card3D.inTransit) {
+            card3D.tweenTarget.x = pos.x;
+            card3D.tweenTarget.y = pos.y;
+          } else {
+            card3D.tweenTo({ x: pos.x, y: pos.y, z: pos.z }, this.getAnimationDuration(card3D, pos), 'easeInOutCubic');
+          }
         }
-        // If card is already animating (tween or spring), let it continue
+        // Any other card already animating (tween or spring) continues
       } else {
         // Snap to home immediately (for initialization)
         card3D.snapToHome();

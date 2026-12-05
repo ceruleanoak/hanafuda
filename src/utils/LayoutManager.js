@@ -16,6 +16,11 @@ const REFERENCE_WIDTH = 1024;
 const REFERENCE_HEIGHT = 560;
 const MIN_UI_SCALE = 0.35;
 
+// Capture piles (#176): the pile slot plus two peeking cards. The z step only
+// orders the pile; it stays far below the 1px "at home" threshold in Card3D.
+export const PILE_MAX_VISIBLE = 3;
+const PILE_Z_STEP = 0.01;
+
 export class LayoutManager {
   constructor(cardWidth = 100, cardHeight = 140) {
     this.cardWidth = cardWidth;
@@ -41,6 +46,8 @@ export class LayoutManager {
         return this.layoutGrid(cards, zoneConfig, useAnimations);
       case 'fan':
         return this.layoutFan(cards, zoneConfig);
+      case 'pile':
+        return this.layoutPile(cards, zoneConfig);
       case 'arc':
         return this.layoutArc(cards, zoneConfig, useAnimations);
       default:
@@ -145,6 +152,28 @@ export class LayoutManager {
           index: i
         };
       }
+    });
+  }
+
+  /**
+   * Pile layout - a capture pile (#176). The last `maxVisible` cards (3) show:
+   * the oldest of them sits on the pile slot and the newer ones peek out by
+   * `peekOffset`, newest on top. Every older card is hidden on the pile slot.
+   * z rises with capture order, so a hidden card never draws above a visible one
+   * and a card that stays on the pile slot never moves, it only gets covered.
+   */
+  layoutPile(cards, config) {
+    const { position, peekOffset = { x: 8, y: 8 }, maxVisible = PILE_MAX_VISIBLE } = config;
+    const firstVisible = Math.max(0, cards.length - maxVisible);
+
+    return cards.map((card, i) => {
+      const slot = Math.max(0, i - firstVisible); // 0 = pile slot, then the peeks
+      return {
+        x: position.x + slot * peekOffset.x,
+        y: position.y + slot * peekOffset.y,
+        z: i * PILE_Z_STEP,
+        index: i
+      };
     });
   }
 
@@ -290,18 +319,18 @@ export class LayoutManager {
             renderLayer: RENDER_LAYERS.HAND
           },
           player0Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: viewportWidth - 162, y: viewportHeight - 170 + HEADER_OFFSET },
-            fanOffset: { x: 8, y: 8, z: 2 },
-            maxVisible: 5,
+            peekOffset: { x: 8, y: 8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
           player1Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: viewportWidth - 162, y: 40 + HEADER_OFFSET },
-            fanOffset: { x: 8, y: 8, z: 2 },
-            maxVisible: 5,
+            peekOffset: { x: 8, y: 8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
@@ -355,26 +384,26 @@ export class LayoutManager {
             renderLayer: RENDER_LAYERS.HAND
           },
           player0Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: viewportWidth - 162, y: viewportHeight - 170 + HEADER_OFFSET },
-            fanOffset: { x: 8, y: 8, z: 2 },
-            maxVisible: 5,
+            peekOffset: { x: 8, y: 8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
           player1Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: margin + 50, y: 150 + HEADER_OFFSET },
-            fanOffset: { x: 8, y: -8, z: 2 },
-            maxVisible: 4,
+            peekOffset: { x: 8, y: -8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
           player2Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: viewportWidth - margin - 50, y: 150 + HEADER_OFFSET },
-            fanOffset: { x: -8, y: -8, z: 2 },
-            maxVisible: 4,
+            peekOffset: { x: -8, y: -8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
@@ -446,34 +475,34 @@ export class LayoutManager {
             renderLayer: RENDER_LAYERS.HAND
           },
           player0Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: viewportWidth - 162, y: viewportHeight - 170 + HEADER_OFFSET },
-            fanOffset: { x: -8, y: -8, z: 2 },
-            maxVisible: 6,
+            peekOffset: { x: -8, y: -8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
           player1Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: margin + 50, y: viewportHeight - 170 + HEADER_OFFSET },
-            fanOffset: { x: 8, y: -8, z: 2 },
-            maxVisible: 6,
+            peekOffset: { x: 8, y: -8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
           player2Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: margin + 50, y: 80 + HEADER_OFFSET },
-            fanOffset: { x: -8, y: 8, z: 2 },
-            maxVisible: 6,
+            peekOffset: { x: -8, y: 8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
           player3Trick: {
-            type: 'fan',
+            type: 'pile',
             position: { x: viewportWidth - margin - 50, y: 80 + HEADER_OFFSET },
-            fanOffset: { x: -8, y: 8, z: 2 },
-            maxVisible: 6,
+            peekOffset: { x: -8, y: 8 },
+            maxVisible: PILE_MAX_VISIBLE,
             faceUp: 1,
             renderLayer: RENDER_LAYERS.TRICK
           },
@@ -565,6 +594,7 @@ export class LayoutManager {
     if (config.arcSpan !== undefined) scaled.arcSpan = config.arcSpan * s;
     if (config.hoverLift !== undefined) scaled.hoverLift = config.hoverLift * s;
     if (config.fanOffset) scaled.fanOffset = { x: config.fanOffset.x * s, y: config.fanOffset.y * s, z: config.fanOffset.z };
+    if (config.peekOffset) scaled.peekOffset = { x: config.peekOffset.x * s, y: config.peekOffset.y * s };
     if (config.offset) scaled.offset = { x: config.offset.x * s, y: config.offset.y * s, z: config.offset.z };
     return scaled;
   }
