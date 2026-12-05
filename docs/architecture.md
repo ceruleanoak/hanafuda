@@ -33,7 +33,7 @@ Control payloads such as `TEYAKU_PAYMENT`'s `onContinue` belong to one owner, th
 
 **Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `menuItems` (mode-specific ☰ menu items), `setup`, `instructions`, and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
 
-`src/data/copy.js` arrives in phase 4 of the roadmap below. Until then, follow the rules for new code, and leave existing violations to the counters.
+**Messages and copy** (ADR 0004): player-facing text is a key in `src/data/copy.js` (`COPY`, `MENU_COPY`). Games call `say(game, key, params)` from `src/game/messages.js`. It emits `GAME_EVENTS.MESSAGE` with `{ key, kind, text, params }`, and the help bar (`src/ui/HelpBar.js`) routes messages by kind: `prompt`/`status` on line 1, `event` on line 2. Name cards with `cardName(card)`. Modes that still set `this.message` directly are polled until they migrate.
 
 ---
 

@@ -13,6 +13,7 @@
  *   shortcut?: string,         // shown as <kbd>; the key handler lives with the caller
  *   checked?: () => boolean,   // makes the item a toggle (menuitemcheckbox)
  *   visible?: () => boolean,   // hidden when false; refresh() re-evaluates
+ *   opensDialog?: boolean,     // focus stays with the dialog instead of returning to ☰
  *   onSelect: () => void
  * }
  */
@@ -71,8 +72,9 @@ export class HeaderMenu {
         el.append(hint);
       }
 
+      if (item.opensDialog) el.setAttribute('aria-haspopup', 'dialog');
       el.addEventListener('click', () => {
-        this.close();
+        this.close({ restoreFocus: !item.opensDialog });
         item.onSelect();
         this.refresh();
       });

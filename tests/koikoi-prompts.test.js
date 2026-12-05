@@ -8,7 +8,8 @@ const promptFor = (handCard, field) => {
   const ctx = {
     field,
     cardsMatch: KoiKoi.prototype.cardsMatch,
-    isBombCard: KoiKoi.prototype.isBombCard
+    isBombCard: KoiKoi.prototype.isBombCard,
+    handSelectionMessage: KoiKoi.prototype.handSelectionMessage
   };
   return KoiKoi.prototype.getHandSelectionPrompt.call(ctx, handCard);
 };

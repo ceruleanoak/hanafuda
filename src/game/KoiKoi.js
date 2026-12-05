@@ -8,6 +8,8 @@ import { CARD_TYPES } from '../data/cards.js';
 import { AdvancedAI } from './AdvancedAI.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { GAME_EVENTS, EventChannel } from './events.js';
+import { say, clearMessage } from './messages.js';
+import { formatMessage } from '../data/copy.js';
 import { createKoikoiState, displayScore, resolveScoring, scoreRound } from './koikoi/rulesCore.js';
 
 export class KoiKoi {
@@ -105,7 +107,7 @@ export class KoiKoi {
     this.drawnCardMatches = [];
     this.opponentPlayedCard = null; // Card opponent is currently playing
     this.gameOver = false;
-    this.message = '';
+    clearMessage(this);
 
     // Reset koi-koi state for new round
     this.koikoiState = createKoikoiState();
@@ -208,7 +210,7 @@ export class KoiKoi {
 
     if (fourOfAKind.both) {
       // Both players have Four of a Kind - draw (both get 6 points)
-      this.message = `Lucky Hand! Both players have Four of a Kind (${fourOfAKind.player} and ${fourOfAKind.opponent})! Draw - both get 6 points!`;
+      this.say('koikoi.luckyHandBoth', { playerMonth: fourOfAKind.player, opponentMonth: fourOfAKind.opponent });
       this.playerScore += 6;
       this.opponentScore += 6;
       this.phase = 'round_over';
@@ -216,7 +218,7 @@ export class KoiKoi {
       return;
     } else if (fourOfAKind.player) {
       // Player has Four of a Kind - instant win
-      this.message = `Lucky Hand! You have Four of a Kind (${fourOfAKind.player})! You win 6 points!`;
+      this.say('koikoi.luckyHand', { seat: 'player', month: fourOfAKind.player });
       this.playerScore += 6;
       this.koikoiState.roundWinner = 'player';
       this.phase = 'round_over';
@@ -224,7 +226,7 @@ export class KoiKoi {
       return;
     } else if (fourOfAKind.opponent) {
       // Opponent has Four of a Kind - instant win
-      this.message = `Lucky Hand! Opponent has Four of a Kind (${fourOfAKind.opponent})! Opponent wins 6 points!`;
+      this.say('koikoi.luckyHand', { seat: 'opponent', month: fourOfAKind.opponent });
       this.opponentScore += 6;
       this.koikoiState.roundWinner = 'opponent';
       this.phase = 'round_over';
@@ -235,15 +237,10 @@ export class KoiKoi {
     // Set message and trigger first turn based on who goes first
     if (this.currentPlayer === 'player') {
       // Check if player has a card that would complete a 4-card capture
-      const celebrateMonth = this.checkHandForFourCardCapture('player');
-      if (celebrateMonth) {
-        this.message = `Celebrate month of ${celebrateMonth}! You can capture all 4 cards!`;
-      } else {
-        this.message = 'Select a card from your hand';
-      }
+      this.promptPlayerTurn();
     } else {
       // Opponent goes first - trigger opponent turn after short delay
-      this.message = 'Opponent goes first...';
+      this.say('koikoi.opponentFirst');
       setTimeout(() => this.opponentTurn(), 400);
     }
   }
@@ -276,6 +273,7 @@ export class KoiKoi {
       drawnCardMatches: this.drawnCardMatches,
       opponentPlayedCard: this.opponentPlayedCard,
       message: this.message,
+      messageKey: this.messageKey,
       gameOver: this.gameOver,
       currentRound: this.currentRound,
       totalRounds: this.totalRounds,
@@ -364,7 +362,7 @@ export class KoiKoi {
         const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
         if (cardIndex >= 0) {
           this.playerHand.splice(cardIndex, 1);
-          this.message = '💣 Bomb card played - discarded';
+          this.say('koikoi.bombPass', { seat: 'player' });
           this.drawPhase();
           return true;
         }
@@ -382,7 +380,7 @@ export class KoiKoi {
       // Standard single-card selection
       this.selectedCards = [{ id: card.id, owner }];
       this.phase = 'select_field';
-      this.message = this.getHandSelectionPrompt(card);
+      this.say(...this.handSelectionMessage(card));
       return true;
     }
 
@@ -399,7 +397,7 @@ export class KoiKoi {
           }
         }
         this.selectedCards = [{ id: card.id, owner }];
-        this.message = this.getHandSelectionPrompt(card);
+        this.say(...this.handSelectionMessage(card));
         return true;
       }
 
@@ -410,7 +408,7 @@ export class KoiKoi {
 
         if (matches.length > 0) {
           // Matches exist - cannot place on field, must match
-          this.message = `Can't place it while a match is on the field. ${this.getHandSelectionPrompt(handCard)}`;
+          this.say('koikoi.cantPlace', this.handSelectionMessage(handCard)[1]);
           return false;
         }
 
@@ -423,13 +421,13 @@ export class KoiKoi {
       if (owner === 'field') {
         // Need a selected hand card to match
         if (!this.selectedCards || this.selectedCards.length === 0) {
-          this.message = 'Select a card from your hand first';
+          this.say('koikoi.selectHandFirst');
           return false;
         }
 
         const handCard = this.playerHand.find(c => c.id === this.selectedCards[0].id);
         if (!handCard) {
-          this.message = 'Selected hand card not found';
+          this.say('koikoi.handCardMissing');
           return false;
         }
 
@@ -437,7 +435,7 @@ export class KoiKoi {
           this.captureCards(handCard, card);
           return true;
         } else {
-          this.message = 'Cards must be from the same month';
+          this.say('koikoi.sameMonth');
           return false;
         }
       }
@@ -450,7 +448,7 @@ export class KoiKoi {
         this.captureDrawnCard(card);
         return true;
       } else {
-        this.message = 'Select one of the matching cards';
+        this.say('koikoi.pickDrawnMatch');
         return false;
       }
     }
@@ -462,20 +460,31 @@ export class KoiKoi {
    * Prompt for a selected hand card, based on how many field cards it matches.
    * Never offers an action the rules will reject (#163).
    */
-  getHandSelectionPrompt(handCard) {
-    const month = handCard.month;
+  handSelectionMessage(handCard) {
     const matchCount = this.field.filter(fc => this.cardsMatch(handCard, fc)).length;
+    return ['koikoi.handPrompt', { month: handCard.month, matchCount }];
+  }
 
-    switch (matchCount) {
-      case 0:
-        return `No ${month} cards on the field - click again (or drop on the field) to place it`;
-      case 1:
-        return `Select the ${month} card on the field to take it`;
-      case 2:
-        return `Two ${month} cards on the field - choose which one to take`;
-      default:
-        return `Three ${month} cards on the field - click any of them to capture all four`;
-    }
+  getHandSelectionPrompt(handCard) {
+    return formatMessage(...this.handSelectionMessage(handCard)).text;
+  }
+
+  /** Say something to the player: the words live in src/data/copy.js (A8). */
+  say(key, params) {
+    return say(this, key, params);
+  }
+
+  /** Move cards into a seat's captured pile and tell the player what was taken. */
+  takeCards(seat, cards) {
+    this.capturedOf(seat).push(...cards);
+    this.say('koikoi.capture', { seat, cards });
+  }
+
+  /** Prompt for the start of the player's turn. */
+  promptPlayerTurn() {
+    const month = this.checkHandForFourCardCapture('player');
+    if (month) this.say('koikoi.celebrateAvailable', { month });
+    else this.say('koikoi.selectHand');
   }
 
   /**
@@ -535,14 +544,14 @@ export class KoiKoi {
       this.assignFieldGridSlots();
 
       // Add all 4 cards to captured
-      this.playerCaptured.push(...handCards, ...fieldCards);
+      this.takeCards('player', [...handCards, ...fieldCards]);
 
       // Add bomb cards back to hand
       for (let i = 0; i < bombsToReturn; i++) {
         this.playerHand.push(this.createBombCard());
       }
 
-      this.message = `💣 Automatic Bomb! Captured ${handCards.length + fieldCards.length} ${month} cards, received ${bombsToReturn} bomb card${bombsToReturn > 1 ? 's' : ''}`;
+      this.say('koikoi.bombReturn', { bombs: bombsToReturn });
 
       // Clear selection
       this.selectedCards = [];
@@ -557,7 +566,7 @@ export class KoiKoi {
       // Store first card for display (represents the bomb play)
       this.opponentPlayedCard = handCards[0];
 
-      this.message = `💣 Opponent Bomb! Playing ${handCards.length} ${month} cards...`;
+      this.say('koikoi.opponentBombs', { month, count: handCards.length });
 
       // Brief delay to show the bomb play
       setTimeout(() => {
@@ -572,14 +581,12 @@ export class KoiKoi {
         this.assignFieldGridSlots();
 
         // Add all 4 cards to captured
-        this.opponentCaptured.push(...handCards, ...fieldCards);
+        this.takeCards('opponent', [...handCards, ...fieldCards]);
 
         // Add bomb cards back to hand
         for (let i = 0; i < bombsToReturn; i++) {
           this.opponentHand.push(this.createBombCard());
         }
-
-        this.message = `💣 Opponent Bomb! Captured ${handCards.length + fieldCards.length} ${month} cards`;
 
         // Clear played card display
         this.opponentPlayedCard = null;
@@ -633,14 +640,12 @@ export class KoiKoi {
 
     if (sameMonthOnField.length === 3) {
       // Capture all 4 cards (3 from field + 1 played)
-      const captured = this.capturedOf(player);
-
       // Remove all matching cards from field
       this.field = this.field.filter(c => c.month !== playedCard.month);
       this.assignFieldGridSlots();
 
       // Add all 4 cards to captured
-      captured.push(playedCard, ...sameMonthOnField);
+      this.takeCards(player, [playedCard, ...sameMonthOnField]);
 
       this.updateYaku(player);
       return true;
@@ -743,7 +748,7 @@ export class KoiKoi {
       if (handIndex >= 0) this.playerHand.splice(handIndex, 1);
 
       this.phase = 'celebrate';
-      this.message = `🎉 Celebrate! All 4 ${handCard.month} cards captured!`;
+      this.say('koikoi.celebrate', { month: handCard.month });
 
       // Play snap sound for 4-card capture
       if (this.audioManager) {
@@ -756,7 +761,7 @@ export class KoiKoi {
         this.assignFieldGridSlots();
 
         // Add all 4 cards to captured
-        this.playerCaptured.push(handCard, ...sameMonthOnField);
+        this.takeCards('player', [handCard, ...sameMonthOnField]);
 
         this.selectedCards = [];
         this.updateYaku('player');
@@ -774,7 +779,7 @@ export class KoiKoi {
     this.assignFieldGridSlots();
 
     // Add to captured
-    this.playerCaptured.push(handCard, fieldCard);
+    this.takeCards('player', [handCard, fieldCard]);
 
     // Play snap sound when cards match
     if (this.audioManager) {
@@ -801,7 +806,7 @@ export class KoiKoi {
       this.assignFieldGridSlots();
 
       // Add all 4 cards to captured
-      this.playerCaptured.push(this.drawnCard, ...sameMonthOnField);
+      this.takeCards('player', [this.drawnCard, ...sameMonthOnField]);
 
       // Play snap sound for 4-card capture
       if (this.audioManager) {
@@ -822,7 +827,7 @@ export class KoiKoi {
     this.assignFieldGridSlots();
 
     // Add to captured
-    this.playerCaptured.push(this.drawnCard, fieldCard);
+    this.takeCards('player', [this.drawnCard, fieldCard]);
 
     // Play snap sound when cards match
     if (this.audioManager) {
@@ -846,7 +851,7 @@ export class KoiKoi {
     }
 
     this.phase = 'drawing';
-    this.message = 'Drawing card from deck...';
+    this.say('koikoi.drawing', { seat: 'player' });
 
     // Brief delay to show the drawing action
     setTimeout(() => {
@@ -862,21 +867,21 @@ export class KoiKoi {
       if (sameMonthOnField.length === 3) {
         // Celebrate! Show special message with longer pause
         this.phase = 'celebrate';
-        this.message = `🎉 Celebrate! Drew ${drawnCard.name} - All 4 ${drawnCard.month} cards captured!`;
+        this.say('koikoi.celebrate', { month: drawnCard.month });
 
         // Delay state update so both drawn card AND field cards are visible together
         setTimeout(() => {
           // Update captures after showing both cards
           this.field = this.field.filter(c => c.month !== drawnCard.month);
           this.assignFieldGridSlots();
-          this.playerCaptured.push(drawnCard, ...sameMonthOnField);
+          this.takeCards('player', [drawnCard, ...sameMonthOnField]);
           this.afterCapture('player');
         }, 1800); // Twice as long as regular draw
       } else if (matches.length > 1) {
         // Multiple matches - player must choose
         this.drawnCardMatches = matches;
         this.phase = 'select_drawn_match';
-        this.message = `Drew ${drawnCard.name} - Select which card to match`;
+        this.say('koikoi.drewChoose', { card: drawnCard });
       } else if (matches.length === 1) {
         // Single match - show drawn card briefly before auto-capturing
         const sameMonthOnField = this.field.filter(c => c.month === drawnCard.month);
@@ -884,20 +889,20 @@ export class KoiKoi {
         if (sameMonthOnField.length === 3) {
           // Celebrate! Show special message with longer pause
           this.phase = 'celebrate';
-          this.message = `🎉 Celebrate! Drew ${drawnCard.name} - All 4 ${drawnCard.month} cards captured!`;
+          this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
           setTimeout(() => {
             // Update captures after showing both cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
-            this.playerCaptured.push(drawnCard, ...sameMonthOnField);
+            this.takeCards('player', [drawnCard, ...sameMonthOnField]);
             this.afterCapture('player');
           }, 900); // Twice as long as regular draw
         } else {
           // Normal single match
           this.phase = 'show_drawn';
-          this.message = `Drew ${drawnCard.name} - Matching automatically...`;
+          this.say('koikoi.drew', { seat: 'player', card: drawnCard });
 
           const fieldCard = matches[0];
 
@@ -907,7 +912,7 @@ export class KoiKoi {
             const fieldIndex = this.field.findIndex(c => c.id === fieldCard.id);
             this.field.splice(fieldIndex, 1);
             this.assignFieldGridSlots();
-            this.playerCaptured.push(drawnCard, fieldCard);
+            this.takeCards('player', [drawnCard, fieldCard]);
             this.afterCapture('player');
           }, 900);
         }
@@ -918,24 +923,25 @@ export class KoiKoi {
         if (sameMonthOnField.length === 3) {
           // Celebrate! This drawn card completes 4 of same month
           this.phase = 'celebrate';
-          this.message = `🎉 Celebrate! Drew ${drawnCard.name} - All 4 ${drawnCard.month} cards captured!`;
+          this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
           setTimeout(() => {
             // Update captures after showing all cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
-            this.playerCaptured.push(drawnCard, ...sameMonthOnField);
+            this.takeCards('player', [drawnCard, ...sameMonthOnField]);
             this.afterCapture('player');
           }, 900);
         } else {
           // Normal no match - place on field
           this.phase = 'show_drawn';
-          this.message = `Drew ${drawnCard.name} - No match, adding to field...`;
+          this.say('koikoi.drew', { seat: 'player', card: drawnCard });
 
           setTimeout(() => {
             this.field.push(drawnCard);
             this.assignFieldGridSlots();
+            this.say('koikoi.drawPlaced', { seat: 'player', card: drawnCard });
             this.afterCapture('player');
           }, 900);
         }
@@ -976,9 +982,8 @@ export class KoiKoi {
     return displayScore(Yaku.calculateScore(yaku), this.gameOptions?.get('autoDouble7Plus'));
   }
 
-  announceYaku(seat, yaku, suffix = '') {
-    const prefix = { player: 'Yaku!', opponent: 'Opponent scored' }[seat];
-    this.message = `${prefix} ${yaku.map(y => y.name).join(', ')} (${this.yakuDisplayScore(yaku)} points)${suffix}`;
+  announceYaku(seat, yaku, roundEnds = false) {
+    this.say('koikoi.yaku', { seat, names: yaku.map(y => y.name), points: this.yakuDisplayScore(yaku), roundEnds });
   }
 
   /**
@@ -1022,7 +1027,7 @@ export class KoiKoi {
     if (outcome.action === 'endRound') {
       this.koikoiState.roundWinner = outcome.winner;
       this.koikoiState.winnerMultiplier = outcome.multiplier;
-      this.announceYaku(seat, yaku, ' - Round ends!');
+      this.announceYaku(seat, yaku, true);
       this.endRound(); // arch-ok(A6): rules-core outcome
       return;
     }
@@ -1122,11 +1127,7 @@ export class KoiKoi {
       // Track who called shobu for bonus calculation
       this.koikoiState.shobuCaller = player;
       console.log(`[KOIKOI] ${player} called shobu - will determine bonus eligibility`);
-      if (player === 'player') {
-        this.message = 'You called Shobu! Round ends.';
-      } else {
-        this.message = 'Opponent called Shobu! Round ends.';
-      }
+      this.say('koikoi.shobu', { seat: player });
       setTimeout(() => this.endRound(), 750);
     } else {
       // Continue playing (koi-koi): remember the score to beat for the penalty check
@@ -1136,10 +1137,8 @@ export class KoiKoi {
       seatState.scoreAtKoikoi = Yaku.calculateScore(Yaku.checkYaku(this.capturedOf(player), this.gameOptions));
       debugLogger.log('gameState', `[KOIKOI] ${player} called koi-koi`, { ...seatState });
 
-      if (player === 'player') {
-        this.message = 'Koi-Koi! Playing continues...';
-      } else {
-        this.message = 'Opponent called Koi-Koi! Playing continues...';
+      this.say('koikoi.koikoi', { seat: player });
+      if (player === 'opponent') {
         // Show opponent koi-koi notification
         this.events.emit(GAME_EVENTS.OPPONENT_KOIKOI);
       }
@@ -1175,7 +1174,7 @@ export class KoiKoi {
     if (this.currentPlayer === 'player') {
       this.currentPlayer = 'opponent';
       this.phase = 'opponent_turn';
-      this.message = 'Opponent is thinking...';
+      this.say('koikoi.opponentThinking');
 
       // Capture yaku state at start of opponent's turn
       this.turnStartYaku.opponent = [...this.opponentYaku];
@@ -1190,12 +1189,7 @@ export class KoiKoi {
       this.turnStartYaku.player = [...this.playerYaku];
 
       // Check if player has a card that would complete a 4-card capture
-      const celebrateMonth = this.checkHandForFourCardCapture('player');
-      if (celebrateMonth) {
-        this.message = `Celebrate month of ${celebrateMonth}! You can capture all 4 cards!`;
-      } else {
-        this.message = 'Your turn - select a card from your hand';
-      }
+      this.promptPlayerTurn();
     }
   }
 
@@ -1218,11 +1212,11 @@ export class KoiKoi {
       const bombCard = this.opponentHand[bombCardIndex];
       this.phase = 'opponent_playing';
       this.opponentPlayedCard = bombCard;
-      this.message = `Opponent plays bomb card...`;
+      this.say('koikoi.opponentPlays', { card: bombCard });
 
       setTimeout(() => {
         this.opponentHand.splice(bombCardIndex, 1);
-        this.message = '💣 Opponent played bomb card - discarded';
+        this.say('koikoi.bombPass', { seat: 'opponent' });
         this.opponentPlayedCard = null;
         this.opponentDrawPhase();
       }, 600);
@@ -1304,7 +1298,7 @@ export class KoiKoi {
     // Show the opponent's card before processing
     this.phase = 'opponent_playing';
     this.opponentPlayedCard = handCard; // Store for display
-    this.message = `Opponent plays ${handCard.name}...`;
+    this.say('koikoi.opponentPlays', { card: handCard });
 
     setTimeout(() => {
       console.log('[OPPONENT] Processing card play after timeout');
@@ -1319,12 +1313,12 @@ export class KoiKoi {
         if (sameMonthOnField.length === 3) {
           // Celebrate! Show message with longer pause
           this.phase = 'opponent_celebrate';
-          this.message = `🎉 Opponent Celebrates! All 4 ${handCard.month} cards captured!`;
+          this.say('koikoi.celebrate', { month: handCard.month });
 
           setTimeout(() => {
             this.field = this.field.filter(c => c.month !== handCard.month);
             this.assignFieldGridSlots();
-            this.opponentCaptured.push(handCard, ...sameMonthOnField);
+            this.takeCards('opponent', [handCard, ...sameMonthOnField]);
             this.updateYaku('opponent');
             this.opponentPlayedCard = null;
 
@@ -1333,7 +1327,6 @@ export class KoiKoi {
           return;
         } else {
           // Normal 2-card capture - show played card before matching
-          this.message = `Opponent plays ${handCard.name} - Matching...`;
 
           // Delay state update so both played card AND field card are visible together
           setTimeout(() => {
@@ -1341,7 +1334,7 @@ export class KoiKoi {
             const fieldIndex = this.field.findIndex(c => c.id === selectedMatch.id);
             this.field.splice(fieldIndex, 1);
             this.assignFieldGridSlots();
-            this.opponentCaptured.push(handCard, selectedMatch);
+            this.takeCards('opponent', [handCard, selectedMatch]);
             this.updateYaku('opponent');
             this.opponentPlayedCard = null;
 
@@ -1357,12 +1350,12 @@ export class KoiKoi {
         if (sameMonthOnField.length === 3) {
           // Celebrate! Show message with longer pause
           this.phase = 'opponent_celebrate';
-          this.message = `🎉 Opponent Celebrates! All 4 ${handCard.month} cards captured!`;
+          this.say('koikoi.celebrate', { month: handCard.month });
 
           setTimeout(() => {
             this.field = this.field.filter(c => c.month !== handCard.month);
             this.assignFieldGridSlots();
-            this.opponentCaptured.push(handCard, ...sameMonthOnField);
+            this.takeCards('opponent', [handCard, ...sameMonthOnField]);
             this.updateYaku('opponent');
             this.opponentPlayedCard = null;
 
@@ -1372,6 +1365,7 @@ export class KoiKoi {
         } else {
           this.field.push(handCard);
           this.assignFieldGridSlots();
+          this.say('koikoi.placed', { seat: 'opponent', card: handCard });
         }
       }
 
@@ -1392,7 +1386,7 @@ export class KoiKoi {
     }
 
     this.phase = 'opponent_drawing';
-    this.message = 'Opponent drawing card...';
+    this.say('koikoi.drawing', { seat: 'opponent' });
 
     setTimeout(() => {
       const drawnCard = this.deck.draw();
@@ -1407,20 +1401,20 @@ export class KoiKoi {
         if (sameMonthOnField.length === 3) {
           // Celebrate! Show special message with longer pause
           this.phase = 'opponent_celebrate';
-          this.message = `🎉 Opponent Celebrates! Drew ${drawnCard.name} - All 4 ${drawnCard.month} cards captured!`;
+          this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
           setTimeout(() => {
             // Update captures after showing both cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
-            this.opponentCaptured.push(drawnCard, ...sameMonthOnField);
+            this.takeCards('opponent', [drawnCard, ...sameMonthOnField]);
             this.afterCapture('opponent');
           }, 900);
         } else {
           // Normal match - show drawn card before matching
           this.phase = 'opponent_drawn';
-          this.message = `Opponent drew ${drawnCard.name} - Matching...`;
+          this.say('koikoi.drew', { seat: 'opponent', card: drawnCard });
 
           const bestMatch = drawnMatches.reduce((best, current) =>
             current.points > best.points ? current : best
@@ -1432,7 +1426,7 @@ export class KoiKoi {
             const fieldIndex = this.field.findIndex(c => c.id === bestMatch.id);
             this.field.splice(fieldIndex, 1);
             this.assignFieldGridSlots();
-            this.opponentCaptured.push(drawnCard, bestMatch);
+            this.takeCards('opponent', [drawnCard, bestMatch]);
             this.afterCapture('opponent');
           }, 900);
         }
@@ -1443,24 +1437,25 @@ export class KoiKoi {
         if (sameMonthOnField.length === 3) {
           // Celebrate! Show special message with longer pause
           this.phase = 'opponent_celebrate';
-          this.message = `🎉 Opponent Celebrates! Drew ${drawnCard.name} - All 4 ${drawnCard.month} cards captured!`;
+          this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
           setTimeout(() => {
             // Update captures after showing all cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
-            this.opponentCaptured.push(drawnCard, ...sameMonthOnField);
+            this.takeCards('opponent', [drawnCard, ...sameMonthOnField]);
             this.afterCapture('opponent');
           }, 900);
         } else {
           // Normal no match - show drawn card before placing
           this.phase = 'opponent_drawn';
-          this.message = `Opponent drew ${drawnCard.name} - No match`;
+          this.say('koikoi.drew', { seat: 'opponent', card: drawnCard });
 
           setTimeout(() => {
             this.field.push(drawnCard);
             this.assignFieldGridSlots();
+            this.say('koikoi.drawPlaced', { seat: 'opponent', card: drawnCard });
             this.afterCapture('opponent');
           }, 900);
         }
@@ -1522,11 +1517,9 @@ export class KoiKoi {
     if (!this.events.emit(GAME_EVENTS.ROUND_SUMMARY, roundSummaryData)) {
       // Fallback when no UI is listening (headless)
       if (this.currentRound >= this.totalRounds) {
-        const winner = this.playerScore > this.opponentScore ? 'Player' :
-                       this.opponentScore > this.playerScore ? 'Opponent' : 'Tie';
-        this.message = `Game Over! ${winner} wins! Final: Player ${this.playerScore} - Opponent ${this.opponentScore}`;
+        this.sayGameOver();
       } else {
-        this.message = `Round ${this.currentRound} complete! Player: ${playerRoundScore}pts, Opponent: ${opponentRoundScore}pts - Starting round ${this.currentRound + 1}...`;
+        this.say('koikoi.roundComplete', { round: this.currentRound, playerPoints: playerRoundScore, opponentPoints: opponentRoundScore });
         setTimeout(() => this.startNextRound(), 3000);
       }
     }
@@ -1538,13 +1531,18 @@ export class KoiKoi {
   startNextRound() {
     if (this.currentRound >= this.totalRounds) {
       this.gameOver = true;
-      const winner = this.playerScore > this.opponentScore ? 'Player' :
-                     this.opponentScore > this.playerScore ? 'Opponent' : 'Tie';
-      this.message = `Game Over! ${winner} wins! Final: Player ${this.playerScore} - Opponent ${this.opponentScore}`;
+      this.sayGameOver();
     } else {
       this.currentRound++;
       this.reset();
     }
+  }
+
+  /** Final result line (only shown when no round-summary modal is listening). */
+  sayGameOver() {
+    const { playerScore, opponentScore } = this;
+    const winner = playerScore > opponentScore ? 'player' : opponentScore > playerScore ? 'opponent' : 'none';
+    this.say('koikoi.gameOver', { winner, playerScore, opponentScore });
   }
 
   /**

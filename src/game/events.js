@@ -20,7 +20,9 @@ export const GAME_EVENTS = Object.freeze({
   /** Hachi-Hachi: an AI player decided sage/shoubu/cancel */
   OPPONENT_DECISION: 'opponentDecision',
   /** Sakura: a hiki (all four cards of a month) was captured. Payload: { month, cards } */
-  HIKI_ANNOUNCEMENT: 'hikiAnnouncement'
+  HIKI_ANNOUNCEMENT: 'hikiAnnouncement',
+  /** Player-facing message (ADR 0004). Payload: { key, kind, text, params } from formatMessage in src/data/copy.js */
+  MESSAGE: 'message'
 });
 
 const KNOWN_EVENTS = new Set(Object.values(GAME_EVENTS));

@@ -20,6 +20,7 @@ import { HANAFUDA_DECK } from './data/cards.js';
 import { ShopUI } from './ui/ShopUI.js';
 import { TrickListUI } from './ui/TrickListUI.js';
 import { HeaderMenu } from './ui/HeaderMenu.js';
+import { HelpBar } from './ui/HelpBar.js';
 import { buildHeaderMenuItems, isDebugEnabled } from './ui/headerMenuItems.js';
 import { GameStateValidator } from './utils/GameStateValidator.js';
 import { LayoutManager } from './utils/LayoutManager.js';
@@ -43,7 +44,7 @@ class Game {
     this.overlayCtx = this.overlayCanvas.getContext('2d');
 
     this.statusElement = document.getElementById('game-status');
-    this.instructionsElement = document.getElementById('instructions');
+    this.helpBar = new HelpBar(document.getElementById('help-bar'));
     this.scoreDisplayElement = document.getElementById('score-display');
     this.scoreContainer = document.getElementById('score');
     this.roundModal = document.getElementById('round-modal');
@@ -75,6 +76,9 @@ class Game {
 
     // Initialize all game types from the mode registry
     this.games = new Map(listModes().map((mode) => [mode.id, mode.createGame(this.gameOptions)]));
+    for (const game of this.games.values()) {
+      game.on(GAME_EVENTS.MESSAGE, (message) => { if (game === this.game) this.helpBar.show(message); });
+    }
     this.koikoiGame = this.games.get('koikoi');
     this.koikoiGame.on(GAME_EVENTS.KOIKOI_DECISION, ({ yaku, score }) => this.showKoikoiDecision(yaku, score));
     this.koikoiGame.on(GAME_EVENTS.ROUND_SUMMARY, (data) => this.showRoundSummary(data));
@@ -796,6 +800,7 @@ class Game {
   startNewGame(rounds, playerCount) {
     clearTimeout(this.roundSummaryTimer);
     this.hideAllModals();
+    this.helpBar.reset();
 
     getMode(this.currentGameMode).start(this.game, {
       rounds,
@@ -837,7 +842,8 @@ class Game {
 
     this.game = this.games.get(mode.id);
     this.applyHeaderItems(mode);
-    this.instructionsElement.textContent = mode.instructions;
+    this.helpBar.reset();
+    this.helpBar.setPrompt(mode.instructions);
 
     // Enter the mode: its own entry (Match starts directly) or its setup step
     if (mode.enter) {
@@ -2875,19 +2881,15 @@ class Game {
 
     // Handle match game UI differently
     if (this.currentGameMode === 'match') {
-      // Update instructions with timer, matches, and score
-      const matchText = `Matches: ${state.matchCount / 2} / 24`;
-      const timerText = `Time: ${state.formattedTime}`;
-
-      let displayText = `${state.message} | ${matchText} | ${timerText}`;
-
+      // Prompt on the first line; matches, score and timer on the second
+      const stats = [`Matches: ${state.matchCount / 2} / 24`];
       if (state.bonusMultiplierEnabled) {
-        const scoreText = `Score: ${state.score}`;
-        const comboText = state.consecutiveMatches > 0 ? ` | Combo: ${state.consecutiveMatches}x` : '';
-        displayText = `${state.message} | ${matchText} | ${scoreText}${comboText} | ${timerText}`;
+        stats.push(`Score: ${state.score}`);
+        if (state.consecutiveMatches > 0) stats.push(`Combo: ${state.consecutiveMatches}x`);
       }
-
-      this.instructionsElement.textContent = displayText;
+      stats.push(`Time: ${state.formattedTime}`);
+      this.helpBar.setPrompt(state.message);
+      this.helpBar.setStats(stats.join(' | '));
 
       // Log message changes
       if (this.lastMessage !== state.message) {
@@ -2940,7 +2942,8 @@ class Game {
       debugLogger.logMessage(state.message);
       this.lastMessage = state.message;
     }
-    this.instructionsElement.textContent = state.message;
+    // Modes that say messages through GAME_EVENTS.MESSAGE set messageKey; others are polled
+    if (state.messageKey === undefined) this.helpBar.setPrompt(state.message);
 
     // Update bonus chance progress for shop mode
     if (this.currentGameMode === 'shop') {
