@@ -1113,8 +1113,8 @@ class Game {
       return;
     }
 
-    // Handle Koi-Koi/Sakura: double-click to auto-match if match exists
-    if (gameState.phase === 'select_hand') {
+    // Handle Koi-Koi/Shop: double-click to auto-match. The first click has already selected the card (#199)
+    if (gameState.phase === 'select_hand' || gameState.phase === 'select_field') {
       debugLogger.log('gameState', `Card double-clicked (auto-match): ${card.name}`, {
         phase: gameState.phase
       });
@@ -1123,6 +1123,10 @@ class Game {
       const success = this.game.autoMatchCard(card);
 
       if (success) {
+        if (this.selectedCard3D) {
+          this.selectedCard3D.z = 0;
+          this.selectedCard3D = null;
+        }
         this.updateUI();
       }
     }
