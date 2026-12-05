@@ -745,13 +745,14 @@ export class KoiKoiShop extends KoiKoi {
    */
   placeCardOnField() {
     const fieldBefore = this.field.length;
-    super.placeCardOnField();
+    const placed = super.placeCardOnField();
 
     // If field grew by 1, player discarded a card to field
     if (this.field.length === fieldBefore + 1) {
       this.playerFieldDiscards++;
       console.log(`[SHOP] Player field discards: ${this.playerFieldDiscards}`);
     }
+    return placed;
   }
 
   /**
