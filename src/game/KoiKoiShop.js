@@ -7,6 +7,7 @@
 import { GAME_EVENTS } from './events.js';
 import { KoiKoi } from './KoiKoi.js';
 import { createKoikoiState } from './koikoi/rulesCore.js';
+import { startRound } from './messages.js';
 import { Deck } from './Deck.js';
 import { Yaku } from './Yaku.js';
 import { HANAFUDA_DECK, CARD_TYPES } from '../data/cards.js';
@@ -308,6 +309,7 @@ export class KoiKoiShop extends KoiKoi {
     this.matches = [];
     this.selectedMatch = null;
     this.gameOver = false;
+    startRound(this);
     this.gameOverMessage = '';
     this.playerFieldDiscards = 0; // Reset field discard counter
 

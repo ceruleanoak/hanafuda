@@ -5,6 +5,7 @@ import { HANAFUDA_DECK, MONTHS } from '../src/data/cards.js';
 import { COPY, MESSAGE_KINDS, formatMessage, cardName, seatName } from '../src/data/copy.js';
 import { KoiKoi } from '../src/game/KoiKoi.js';
 import { Sakura } from '../src/game/Sakura.js';
+import { KoiKoiShop } from '../src/game/KoiKoiShop.js';
 import { GAME_EVENTS } from '../src/game/events.js';
 import { MessageScheduler } from '../src/ui/messageScheduler.js';
 import { fitFontSize, MIN_SCALE, MIN_FONT_PX } from '../src/ui/HelpBar.js';
@@ -77,7 +78,9 @@ test('captures name the cards; a four-card capture names the month', () => {
 test('numbered seats read like the scoreboard', () => {
   assert.equal(seatName(0, 2), 'You');
   assert.equal(seatName(1, 2), 'Opponent');
-  assert.equal(seatName(2, 4), 'Opponent 2');
+  assert.equal(seatName(2, 3), 'Opponent 2');
+  assert.deepEqual([0, 1, 2, 3].map(i => seatName(i, 4)), ['You', 'Opponent 1', 'Ally', 'Opponent 2'],
+    '4 players are teams, labelled as on the table');
   assert.equal(formatMessage('sakura.capture', { player: 1, players: 2, cards: [card, HANAFUDA_DECK[1]] }).text,
     'Opponent took Pine Crane + Pine Poetry Ribbon');
 });
@@ -271,6 +274,14 @@ test('a new round tells the UI that earlier messages are stale', () => {
   game.currentRound = 2;
   game.reset();
   assert.deepEqual(rounds, [2]);
+});
+
+test('Shop deals through its own reset and still signals the new round', () => {
+  const game = new KoiKoiShop(null);
+  let started = 0;
+  game.on(GAME_EVENTS.ROUND_START, () => started++);
+  game.resetWithCustomHand();
+  assert.equal(started, 1);
 });
 
 test('Koi-Koi says an unchanged set of yaku only once', () => {

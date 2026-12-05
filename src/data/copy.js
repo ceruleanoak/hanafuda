@@ -25,9 +25,15 @@ const holds = by({ player: 'You hold', opponent: 'Opponent holds' });
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const yourTurn = () => 'Your turn: pick a card from your hand';
 
-/** Name of a numbered seat, as the scoreboard labels it: You, Opponent, Opponent 2… */
+/**
+ * Name of a numbered seat, as the table labels it (Renderer trick piles, round
+ * summary): You, Opponent, Opponent 1… Four players are always two teams,
+ * You + Ally (seat 2) against Opponent 1 (seat 1) and Opponent 2 (seat 3).
+ */
+const TEAM_SEATS = ['You', 'Opponent 1', 'Ally', 'Opponent 2'];
 export function seatName(player, players) {
   if (player === 0) return 'You';
+  if (players === 4) return TEAM_SEATS[player];
   return players === 2 ? 'Opponent' : `Opponent ${player}`;
 }
 const who = ({ player, players }) => seatName(player, players);
