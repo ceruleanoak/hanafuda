@@ -235,8 +235,7 @@ export class Card3DManager {
       card3D.opacity = 1.0;
 
       // Animate to the exact home position, off the table until it lands
-      card3D.beginTransit();
-      card3D.tweenTo(
+      card3D.flyTo(
         {
           x: targetX,
           y: targetY,

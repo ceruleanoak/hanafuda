@@ -3113,7 +3113,7 @@ class Game {
         // Use Card3D tweenTo for animations with rotation
         const card3D = this.card3DManager.cards.get(config.card.id);
         if (card3D) {
-          card3D.flyTo({
+          card3D.tweenTo({
             x: config.endX,
             y: config.endY,
             z: config.endZ || 0,
@@ -3715,7 +3715,7 @@ class Game {
       const delay = index * 30; // Stagger the animation
 
       setTimeout(() => {
-        card3D.flyTo({
+        card3D.tweenTo({
           x: targetX,
           y: targetY,
           z: targetZ,
@@ -3736,7 +3736,7 @@ class Game {
           // Restore original face-up state based on zone
           const originalFaceUp = (card3D._showcaseOriginalZone === 'player1Hand' || card3D._showcaseOriginalZone === 'deck') ? 0 : 1;
 
-          card3D.flyTo({
+          card3D.tweenTo({
             x: card3D._showcaseOriginalX,
             y: card3D._showcaseOriginalY,
             z: 0,
@@ -3813,7 +3813,7 @@ class Game {
       const delay = index * 25;
 
       setTimeout(() => {
-        card3D.flyTo({
+        card3D.tweenTo({
           x: targetX,
           y: targetY,
           z: targetZ,
@@ -3830,7 +3830,7 @@ class Game {
         const delay = index * 20;
         setTimeout(() => {
           const originalFaceUp = (card3D._showcaseOriginalZone === 'player1Hand' || card3D._showcaseOriginalZone === 'deck') ? 0 : 1;
-          card3D.flyTo({
+          card3D.tweenTo({
             x: card3D._showcaseOriginalX,
             y: card3D._showcaseOriginalY,
             z: 0,
@@ -3889,7 +3889,7 @@ class Game {
       const delay = (row * cols + col) * 30; // Animate row by row
 
       setTimeout(() => {
-        card3D.flyTo({
+        card3D.tweenTo({
           x: targetX,
           y: targetY,
           z: targetZ,
@@ -3906,7 +3906,7 @@ class Game {
         const delay = index * 15;
         setTimeout(() => {
           const originalFaceUp = (card3D._showcaseOriginalZone === 'player1Hand' || card3D._showcaseOriginalZone === 'deck') ? 0 : 1;
-          card3D.flyTo({
+          card3D.tweenTo({
             x: card3D._showcaseOriginalX,
             y: card3D._showcaseOriginalY,
             z: 0,
@@ -3962,7 +3962,7 @@ class Game {
       const delay = ringIndex * 150; // Ripple outward
 
       setTimeout(() => {
-        card3D.flyTo({
+        card3D.tweenTo({
           x: targetX,
           y: targetY,
           z: targetZ,
@@ -3979,7 +3979,7 @@ class Game {
         const delay = index * 18;
         setTimeout(() => {
           const originalFaceUp = (card3D._showcaseOriginalZone === 'player1Hand' || card3D._showcaseOriginalZone === 'deck') ? 0 : 1;
-          card3D.flyTo({
+          card3D.tweenTo({
             x: card3D._showcaseOriginalX,
             y: card3D._showcaseOriginalY,
             z: 0,
@@ -4032,7 +4032,7 @@ class Game {
       const delay = colIndex * 100 + rowIndex * 40; // Columns appear one by one
 
       setTimeout(() => {
-        card3D.flyTo({
+        card3D.tweenTo({
           x: targetX,
           y: targetY,
           z: targetZ,
@@ -4050,7 +4050,7 @@ class Game {
         const delay = index * 18;
         setTimeout(() => {
           const originalFaceUp = (card3D._showcaseOriginalZone === 'player1Hand' || card3D._showcaseOriginalZone === 'deck') ? 0 : 1;
-          card3D.flyTo({
+          card3D.tweenTo({
             x: card3D._showcaseOriginalX,
             y: card3D._showcaseOriginalY,
             z: 0,
@@ -4101,7 +4101,7 @@ class Game {
       const delay = index * 20;
 
       setTimeout(() => {
-        card3D.flyTo({
+        card3D.tweenTo({
           x: scatterX,
           y: scatterY,
           z: scatterZ,
@@ -4127,7 +4127,7 @@ class Game {
         const delay = index * 25;
 
         setTimeout(() => {
-          card3D.flyTo({
+          card3D.tweenTo({
             x: targetX,
             y: targetY,
             z: targetZ,
@@ -4145,7 +4145,7 @@ class Game {
         const delay = index * 20;
         setTimeout(() => {
           const originalFaceUp = (card3D._showcaseOriginalZone === 'player1Hand' || card3D._showcaseOriginalZone === 'deck') ? 0 : 1;
-          card3D.flyTo({
+          card3D.tweenTo({
             x: card3D._showcaseOriginalX,
             y: card3D._showcaseOriginalY,
             z: 0,
@@ -4183,7 +4183,7 @@ class Game {
       const randomOffsetX = (Math.random() - 0.5) * 100;
       const randomOffsetY = (Math.random() - 0.5) * 100;
 
-      card3D.flyTo({
+      card3D.tweenTo({
         x: centerX + randomOffsetX,
         y: centerY + randomOffsetY,
         z: 200, // High up
@@ -4199,7 +4199,7 @@ class Game {
         const scatterY = centerY + (Math.random() - 0.5) * 400; // -200 to 200
         const finalRotation = Math.random() * Math.PI * 4; // Multiple spins
 
-        card3D.flyTo({
+        card3D.tweenTo({
           x: scatterX,
           y: scatterY,
           z: 0,

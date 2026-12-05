@@ -175,7 +175,7 @@ test('a card that changes zone while already moving is in transit until it lands
   assert.equal(a.inTransit, false, 'landed');
 });
 
-test('flyTo (showcase and turn animations) is in transit until the card lands (#212)', () => {
+test('flyTo is in transit until the card lands (#212)', () => {
   const c = card(0, 1);
   c.homeZone = 'player0Hand';
   c.setLayer(RENDER_LAYERS.HAND);
