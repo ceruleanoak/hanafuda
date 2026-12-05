@@ -740,6 +740,7 @@ export class Card3D {
     this.renderLayer = RENDER_LAYERS.FIELD;
     this.homeRenderLayer = RENDER_LAYERS.FIELD;
     this.isDisplayAnimating = false;
+    this.inTransit = false;
     this.isActive = true;
     this.onAnimationComplete = null;
     this.onArriveAtHome = null;

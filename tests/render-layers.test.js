@@ -147,6 +147,19 @@ test('a card moving between zones is in transit; a relayout within its zone is n
   assert.equal(a.inTransit, false, 'landed');
 });
 
+test('field cards dealt by the opening toss are in transit until they land', () => {
+  const manager = managerWith();
+  const cards = [card(0, 1), card(1, 2)];
+  for (const c of cards) {
+    manager.cards.set(c.id, c);
+    manager.assignToZone(c, 'field', false);
+  }
+  manager.applyTossAcrossAnimation();
+  assert.ok(cards.every((c) => c.inTransit && c.getLift() >= LIFT.TRANSIT));
+  for (let i = 0; i < 400; i++) cards.forEach((c) => c.update(0.016));
+  assert.ok(cards.every((c) => !c.inTransit && c.getLift() === 0), 'landed');
+});
+
 function managerWith(playerCount = 2) {
   const manager = new Card3DManager(1280, 800, playerCount);
   return manager;

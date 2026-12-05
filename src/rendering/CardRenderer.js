@@ -571,11 +571,10 @@ export class CardRenderer {
     };
   }
 
-
   /**
-   * Draw a soft shadow under a lifted card (hovered, held, or in flight, #174).
-   * The higher the lift, the larger, softer and further offset the shadow, so
-   * a held card reads as higher than a hovered one. Only the shadow is drawn:
+   * Draw a soft shadow under a lifted, off-table card: held, presented or in
+   * transit (#174, #210). The higher the lift, the larger, softer and further
+   * offset the shadow, so a held card reads as higher than one in transit. Only the shadow is drawn:
    * the shape is filled far off-canvas and the shadow offset brings it back.
    *
    * Canvas shadow offsets and blur are in device pixels and ignore the current
