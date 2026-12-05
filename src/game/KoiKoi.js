@@ -106,7 +106,7 @@ export class KoiKoi {
     this.drawnCardMatches = [];
     this.opponentPlayedCard = null; // Card opponent is currently playing
     this.gameOver = false;
-    startRound(this);
+    this.beginRound();
 
     // Reset koi-koi state for new round
     this.koikoiState = createKoikoiState();
@@ -116,7 +116,6 @@ export class KoiKoi {
       player: [],
       opponent: []
     };
-    this.announcedYaku = { player: null, opponent: null };
 
     this.deal();
   }
@@ -463,6 +462,12 @@ export class KoiKoi {
   handSelectionMessage(handCard) {
     const matchCount = this.field.filter(fc => this.cardsMatch(handCard, fc)).length;
     return ['koikoi.handPrompt', { month: handCard.month, matchCount }];
+  }
+
+  /** Per-round message state; every deal path (reset, Shop's custom hand) calls this. */
+  beginRound() {
+    this.announcedYaku = { player: null, opponent: null };
+    startRound(this);
   }
 
   /** Say something to the player: the words live in src/data/copy.js (A8). */

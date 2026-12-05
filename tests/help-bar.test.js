@@ -280,8 +280,10 @@ test('Shop deals through its own reset and still signals the new round', () => {
   const game = new KoiKoiShop(null);
   let started = 0;
   game.on(GAME_EVENTS.ROUND_START, () => started++);
+  game.announcedYaku.opponent = 'said last game';
   game.resetWithCustomHand();
   assert.equal(started, 1);
+  assert.deepEqual(game.announcedYaku, { player: null, opponent: null }, 'yaku from the last game can be said again');
 });
 
 test('Koi-Koi says an unchanged set of yaku only once', () => {
