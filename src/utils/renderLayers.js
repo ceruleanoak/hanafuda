@@ -30,12 +30,13 @@ export function isRenderLayer(layer) {
 }
 
 /**
- * How high a card is lifted off the table, in the same units as Card3D.z.
- * Shadows grow with lift, so a held card reads as higher than a hovered one.
+ * Minimum lift of a card off the table, in the same units as Card3D.z. Only
+ * off-table cards cast a shadow, and it grows with lift (Card3D.getLift).
  */
 export const LIFT = Object.freeze({
-  HOVER: 20,
-  HELD: 50
+  TRANSIT: 30,    // moving between zones
+  PRESENTED: 40,  // drawn card or opponent's played card on display
+  HELD: 50        // grabbed or dragged
 });
 
 /** Zones whose cards stay on the animation layer between tweens. */

@@ -15,7 +15,10 @@ Draw order comes from each card's `renderLayer`, then `z`. Three files wrote tha
   - `liftToAnimationLayer()` puts the card on `ANIMATION` until it lands.
   - `settleLayer()` returns the card to its home layer. It runs when a tween ends, when a spring arrives and on `snapToHome()`. Display zones (`DISPLAY_ZONES`: drawn card, opponent's played card) stay lifted.
 - **Hover and hold are derived, not stored.** `getDrawLayer()` returns `HELD` while `isDragging`, `HOVER` while `isHovered`, and `renderLayer` otherwise. `Card3DManager.getVisibleCards()` sorts by it, and hit testing walks that same order, so the card drawn on top is always the card that receives the click. A tween that finishes while the card is held can't drop it.
-- **Shadows follow lift.** `getLift()` is `LIFT.HELD` (50) while held, `LIFT.HOVER` (20) while hovered, `z` on the animation layer, and 0 at rest. `CardRenderer.drawLiftShadow` draws a soft, offset shadow that grows with lift. Cards at rest keep the flat drop shadow.
+- **Shadows follow lift, and only off-table cards are lifted** (amended 2026-12-04). `getLift()` is at least `LIFT.HELD` (50) while held, `LIFT.PRESENTED` (40) for a card in a display zone, `LIFT.TRANSIT` (30) while in transit, and 0 otherwise (each is `max(z, LIFT.*)`). `CardRenderer.drawLiftShadow` draws a soft, offset shadow that grows with lift; a card with no lift draws none.
+  - A card is *in transit* from the moment `Card3DManager` tweens it out of one zone into another (`beginTransit()`) until it lands (`settleLayer()`). A relayout inside its own zone, such as hand cards closing up after a play, is not transit.
+  - Hovered cards stay on the table: no shadow, though they still draw on `HOVER`.
+  - Replaces the first version, where hovered cards were lifted (`LIFT.HOVER`), resting cards kept a flat drop shadow, and a moving card only had a shadow on the animation layer with `z > 0`, which left most moves and the presented drawn card (often `z` 0) without one.
 
 ## Consequences
 - A new zone picks its layer from `RENDER_LAYERS`. A new layer is a contract change: add it to the table, keep the order test in `tests/render-layers.test.js` green, and amend this ADR.

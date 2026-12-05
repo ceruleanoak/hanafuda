@@ -234,7 +234,8 @@ export class Card3DManager {
       card3D.faceUp = 0; // Start face down
       card3D.opacity = 1.0;
 
-      // Animate to the exact home position
+      // Animate to the exact home position, off the table until it lands
+      card3D.beginTransit();
       card3D.tweenTo(
         {
           x: targetX,
@@ -692,6 +693,7 @@ export class Card3DManager {
                 card3D.wait(displayDelay);
               }
             } else {
+              if (isBeingCaptured || sourceZone !== cardPreviousZone) card3D.beginTransit();
               card3D.tweenTo(
                 tweenTarget,
                 duration,

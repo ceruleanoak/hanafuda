@@ -33,7 +33,7 @@ Control payloads such as `TEYAKU_PAYMENT`'s `onContinue` belong to one owner, th
 
 **Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `menuItems` (mode-specific ☰ menu items), `setup`, `instructions`, and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
 
-**Render layers** (ADR 0005): draw order is the frozen `RENDER_LAYERS` table in `src/utils/renderLayers.js`. Zone configs name their layer from it. Only `Card3D` writes layers, through `setLayer`, `liftToAnimationLayer` and `settleLayer`. Hovered and held cards are raised by `getDrawLayer()`, which drawing and hit testing both use. Shadows grow with `getLift()`.
+**Render layers** (ADR 0005): draw order is the frozen `RENDER_LAYERS` table in `src/utils/renderLayers.js`. Zone configs name their layer from it. Only `Card3D` writes layers, through `setLayer`, `liftToAnimationLayer` and `settleLayer`. Hovered and held cards are raised by `getDrawLayer()`, which drawing and hit testing both use. Only off-table cards cast a shadow, and it grows with `getLift()`: held, presented (drawn or played card) or travelling between zones.
 
 **Messages and copy** (ADR 0004): player-facing text is a key in `src/data/copy.js` (`COPY`, `MENU_COPY`). Games call `say(game, key, params)` from `src/game/messages.js`. It emits `GAME_EVENTS.MESSAGE` with `{ key, kind, text, params }`, and the help bar (`src/ui/HelpBar.js`) routes messages by kind: `prompt`/`status` on line 1, `event` on line 2. Name cards with `cardName(card)`. Modes that still set `this.message` directly are polled until they migrate.
 
