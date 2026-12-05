@@ -308,3 +308,30 @@ test('Koi-Koi says an unchanged set of yaku only once', () => {
   assert.equal(said.length, 2, said.join(' / '));
   assert.match(said[1], /Round ends!/);
 });
+
+test('#196: a one-match prompt does not offer a placement the rules refuse (Sakura)', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const game = new Sakura(null);
+  game.startNewGame(1, 2);
+  const april = HANAFUDA_DECK.filter(c => c.month === MONTHS.APRIL);
+  const [aug] = HANAFUDA_DECK.filter(c => c.month === MONTHS.AUGUST);
+  game.currentPlayerIndex = 0;
+  game.phase = 'select_hand';
+  game.selectedCards = [];
+  game.players[0].hand = [april[0], aug];
+  game.field = [april[1]];
+
+  game.selectCard(april[0]);
+  assert.equal(game.messageKey, 'sakura.handOneMatch');
+  assert.doesNotMatch(game.message, /place/i);
+
+  game.selectCard(april[0]);
+  assert.equal(game.messageKey, 'sakura.mustMatch', 'the refusal the old wording led into');
+  assert.ok(game.players[0].hand.some(c => c.id === april[0].id));
+});
+
+test('#196: the Hachi-Hachi match prompt does not offer placing the card', () => {
+  const text = formatMessage('hachihachi.handMatch', { month: MONTHS.APRIL }).text;
+  assert.doesNotMatch(text, /place/i);
+  assert.match(text, /take it/);
+});
