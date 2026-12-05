@@ -1113,8 +1113,10 @@ class Game {
       return;
     }
 
-    // Handle Koi-Koi/Shop: double-click to auto-match. The first click has already selected the card (#199)
-    if (gameState.phase === 'select_hand' || gameState.phase === 'select_field') {
+    // Handle Koi-Koi/Shop: double-click to auto-match. The first click has already selected the card (#199).
+    // Only games that offer autoMatchCard take part (Sakura and Hachi-Hachi don't)
+    if (typeof this.game.autoMatchCard === 'function' &&
+        (gameState.phase === 'select_hand' || gameState.phase === 'select_field')) {
       debugLogger.log('gameState', `Card double-clicked (auto-match): ${card.name}`, {
         phase: gameState.phase
       });

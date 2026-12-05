@@ -308,7 +308,6 @@ export class KoiKoi {
     if (this.gameOver || this.currentPlayer !== 'player' || (this.phase !== 'select_hand' && !selectedByThisClick)) {
       return false;
     }
-    this.selectedCards = [];
 
     // Check for bomb variation automatic multi-play (4 cards total)
     if (this.gameOptions && this.gameOptions.get('bombVariationEnabled')) {
@@ -332,6 +331,7 @@ export class KoiKoi {
       const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
       if (cardIndex >= 0) {
         const playedCard = this.playerHand.splice(cardIndex, 1)[0];
+        this.selectedCards = [];
 
         // Check for 4-card same-month capture
         if (this.checkFourCardCapture(playedCard, 'player')) {
