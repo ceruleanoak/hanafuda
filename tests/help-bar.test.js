@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { HANAFUDA_DECK, MONTHS } from '../src/data/cards.js';
-import { COPY, MESSAGE_KINDS, formatMessage, cardName } from '../src/data/copy.js';
+import { COPY, MESSAGE_KINDS, formatMessage, cardName, seatName } from '../src/data/copy.js';
 import { KoiKoi } from '../src/game/KoiKoi.js';
+import { Sakura } from '../src/game/Sakura.js';
 import { GAME_EVENTS } from '../src/game/events.js';
 import { MessageScheduler } from '../src/ui/messageScheduler.js';
 import { fitFontSize, MIN_SCALE, MIN_FONT_PX } from '../src/ui/HelpBar.js';
@@ -17,14 +18,19 @@ const SAMPLE_PARAMS = {
   seat: 'opponent', card, cards: [card, HANAFUDA_DECK[1]], month: MONTHS.MARCH, matchCount: 2,
   count: 2, bombs: 1, names: ['Three Brights'], points: 6, roundEnds: true,
   playerMonth: MONTHS.MAY, opponentMonth: MONTHS.JUNE, round: 1, playerPoints: 3, opponentPoints: 0,
-  winner: 'none', playerScore: 3, opponentScore: 3, name: 'Five Animals'
+  winner: 'none', playerScore: 3, opponentScore: 3, name: 'Five Animals',
+  // numbered seats (Sakura, Hachi-Hachi) and Match
+  player: 1, players: 3, fieldCard: HANAFUDA_DECK[4], drawn: true, tally: 'score', totals: [3, 1, 0],
+  time: '1:05', combo: 2, bonus: true
 };
+// Keys whose params share a name with another mode's but not its type
+const SAMPLE_OVERRIDES = { 'sakura.matchOver': { winner: 1 } };
 
 test('every copy entry has a known kind and formats to real text', () => {
   const kinds = new Set(Object.values(MESSAGE_KINDS));
   for (const [key, entry] of Object.entries(COPY)) {
     assert.ok(kinds.has(entry.kind), `${key}: kind ${entry.kind}`);
-    const { text } = formatMessage(key, SAMPLE_PARAMS);
+    const { text } = formatMessage(key, { ...SAMPLE_PARAMS, ...SAMPLE_OVERRIDES[key] });
     assert.ok(text.trim().length > 0, key);
     assert.doesNotMatch(text, /undefined|NaN|\[object/, key);
   }
@@ -33,7 +39,7 @@ test('every copy entry has a known kind and formats to real text', () => {
 test('every key a game says exists in the copy table', () => {
   const dir = new URL('../src/game/', import.meta.url);
   const files = readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.js'));
-  const keyUse = /(?:say|formatMessage)\(\s*'([^']+)'|\['([a-z]+\.[A-Za-z]+)',/g;
+  const keyUse = /(?:say|formatMessage)\((?:\s*this,)?\s*'([^']+)'|\['([a-z]+\.[A-Za-z]+)',/g;
   let found = 0;
   for (const file of files) {
     for (const m of readFileSync(new URL(file, dir), 'utf8').matchAll(keyUse)) {
@@ -42,7 +48,7 @@ test('every key a game says exists in the copy table', () => {
       assert.ok(COPY[key], `${file}: unknown copy key ${key}`);
     }
   }
-  assert.ok(found > 20, 'scan found the say() calls');
+  assert.ok(found > 100, `scan found the say() calls (${found})`);
 });
 
 test('unknown keys throw instead of showing nothing', () => {
@@ -68,8 +74,28 @@ test('captures name the cards; a four-card capture names the month', () => {
   assert.equal(formatMessage('koikoi.capture', { seat: 'player', cards: plumChaff }).text, 'You took 2 Plum Chaff');
 });
 
+test('numbered seats read like the scoreboard', () => {
+  assert.equal(seatName(0, 2), 'You');
+  assert.equal(seatName(1, 2), 'Opponent');
+  assert.equal(seatName(2, 4), 'Opponent 2');
+  assert.equal(formatMessage('sakura.capture', { player: 1, players: 2, cards: [card, HANAFUDA_DECK[1]] }).text,
+    'Opponent took Pine Crane + Pine Poetry Ribbon');
+});
+
+test('match results name the winner, or call a tie', () => {
+  const over = (params) => formatMessage('sakura.matchOver', { players: 2, tally: 'score', ...params }).text;
+  assert.equal(over({ winner: 0, totals: [12, 4] }), 'You win the match! Final score: 12 - 4');
+  assert.equal(over({ winner: 1, totals: [4, 12] }), 'Opponent wins the match! Final score: 4 - 12');
+  assert.equal(over({ winner: -1, totals: [5, 5], tally: 'wins' }), 'Match tied! Final wins: 5 - 5');
+});
+
+test('counts are pluralised properly', () => {
+  assert.match(formatMessage('hachihachi.mustMatch', { count: 1 }).text, /\(1 match available\)/);
+  assert.match(formatMessage('hachihachi.mustMatch', { count: 2 }).text, /\(2 matches available\)/);
+});
+
 // ---------------------------------------------------------------------------
-// Koi-Koi says its messages through the event channel
+// Games say their messages through the event channel
 // ---------------------------------------------------------------------------
 
 test('Koi-Koi announces every capture as an event, after the cards move', (t) => {
@@ -209,4 +235,52 @@ test('long text shrinks to fit, never below the minimum scale', () => {
   assert.equal(fitFontSize(20, 2000, 400), 20 * MIN_SCALE);
   assert.equal(fitFontSize(13.6, 2000, 300), MIN_FONT_PX, 'phone text stays readable');
   assert.equal(fitFontSize(10, 2000, 300), 10, 'never grows past its own size');
+});
+
+test('Sakura names both cards of a capture and the match result', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const game = new Sakura(null);
+  game.startNewGame(1, 2);
+  const said = [];
+  game.on(GAME_EVENTS.MESSAGE, (m) => said.push(m));
+
+  const april = HANAFUDA_DECK.filter(c => c.month === MONTHS.APRIL);
+  game.currentPlayerIndex = 0;
+  game.phase = 'select_field';
+  game.selectedCards = [april[0]];
+  game.players[0].hand = [april[0]];
+  game.field = [april[1]];
+  game.selectFieldCard(april[1]);
+
+  const capture = said.find(m => m.key === 'sakura.capture');
+  assert.ok(capture, 'capture announced');
+  assert.equal(capture.kind, MESSAGE_KINDS.EVENT);
+  assert.equal(capture.text, 'You took Wisteria Cuckoo + Wisteria Ribbon');
+
+  game.players[0].matchScore = 10;
+  game.players[1].matchScore = 3;
+  game.endMatch();
+  assert.equal(said.at(-1).text, 'You win the match! Final score: 10 - 3');
+  assert.equal(game.getState().messageKey, 'sakura.matchOver');
+});
+
+test('a new round tells the UI that earlier messages are stale', () => {
+  const game = new KoiKoi(null);
+  const rounds = [];
+  game.on(GAME_EVENTS.ROUND_START, (p) => rounds.push(p.round));
+  game.currentRound = 2;
+  game.reset();
+  assert.deepEqual(rounds, [2]);
+});
+
+test('Koi-Koi says an unchanged set of yaku only once', () => {
+  const game = new KoiKoi(null);
+  const said = [];
+  game.on(GAME_EVENTS.MESSAGE, (m) => m.key === 'koikoi.yaku' && said.push(m.text));
+  const yaku = [{ name: 'Five Animals', points: 1 }];
+  game.announceYaku('player', yaku);
+  game.announceYaku('player', yaku);
+  game.announceYaku('player', yaku, true);
+  assert.equal(said.length, 2, said.join(' / '));
+  assert.match(said[1], /Round ends!/);
 });

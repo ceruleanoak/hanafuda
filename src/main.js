@@ -78,6 +78,7 @@ class Game {
     this.games = new Map(listModes().map((mode) => [mode.id, mode.createGame(this.gameOptions)]));
     for (const game of this.games.values()) {
       game.on(GAME_EVENTS.MESSAGE, (message) => { if (game === this.game) this.helpBar.show(message); });
+      game.on(GAME_EVENTS.ROUND_START, () => { if (game === this.game) this.helpBar.clearMessages(); });
     }
     this.koikoiGame = this.games.get('koikoi');
     this.koikoiGame.on(GAME_EVENTS.KOIKOI_DECISION, ({ yaku, score }) => this.showKoikoiDecision(yaku, score));
@@ -2888,7 +2889,6 @@ class Game {
         if (state.consecutiveMatches > 0) stats.push(`Combo: ${state.consecutiveMatches}x`);
       }
       stats.push(`Time: ${state.formattedTime}`);
-      this.helpBar.setPrompt(state.message);
       this.helpBar.setStats(stats.join(' | '));
 
       // Log message changes
@@ -2942,8 +2942,6 @@ class Game {
       debugLogger.logMessage(state.message);
       this.lastMessage = state.message;
     }
-    // Modes that say messages through GAME_EVENTS.MESSAGE set messageKey; others are polled
-    if (state.messageKey === undefined) this.helpBar.setPrompt(state.message);
 
     // Update bonus chance progress for shop mode
     if (this.currentGameMode === 'shop') {

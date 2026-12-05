@@ -40,7 +40,7 @@ export class HelpBar {
     this.scheduler.show(message);
   }
 
-  /** Plain prompt text, for modes that don't emit messages yet. */
+  /** Plain prompt text that isn't a game message (a mode's instructions). */
   setPrompt(text) {
     this.scheduler.show({ kind: MESSAGE_KINDS.PROMPT, text });
   }
@@ -50,8 +50,13 @@ export class HelpBar {
     this.#write(this.statsEl, text);
   }
 
-  reset() {
+  /** Clear both message lines and anything waiting; stats stay (new round). */
+  clearMessages() {
     this.scheduler.reset();
+  }
+
+  reset() {
+    this.clearMessages();
     this.setStats('');
   }
 

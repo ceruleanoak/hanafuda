@@ -15,6 +15,7 @@ import { Deck } from './Deck.js';
 import { Teyaku } from './Teyaku.js';
 import { Dekiyaku } from './Dekiyaku.js';
 import { GAME_EVENTS, EventChannel } from './events.js';
+import { say, clearMessage, startRound } from './messages.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { HANAFUDA_DECK } from '../data/cards.js';
 import { cardValue } from '../data/cardValues.js';
@@ -251,7 +252,7 @@ export class HachiHachi {
 
     // Move to normal select_hand phase
     this.phase = 'select_hand';
-    this.message = 'Your turn! Select a card from your hand.';
+    say(this, 'hachihachi.selectHand');
   }
 
   /**
@@ -288,7 +289,7 @@ export class HachiHachi {
     this.fieldMultiplier = 1;
     this.phase = 'not_started';
     this.currentPlayerIndex = 0;
-    this.message = '';
+    clearMessage(this);
     this.teyakuDisplay = {};
 
     // Sage decision state tracking
@@ -338,7 +339,7 @@ export class HachiHachi {
     this.fieldMultiplier = 1;
     this.phase = 'setup'; // setup, teyaku_display, select_hand, select_field, drawing, playing, sage_decision, round_end
     this.currentPlayerIndex = 0;
-    this.message = '';
+    startRound(this);
     this.teyakuDisplay = {};
 
     // Sage decision state tracking
@@ -379,7 +380,7 @@ export class HachiHachi {
     this.currentRound++;
     if (this.currentRound > this.totalRounds) {
       this.phase = 'game_end';
-      this.message = 'Game Over!';
+      say(this, 'hachihachi.gameOver');
       return;
     }
     debugLogger.log('hachihachi', `🔄 Starting round ${this.currentRound} of ${this.totalRounds}`, null);
@@ -612,7 +613,7 @@ export class HachiHachi {
   startMainPlay() {
     this.phase = 'select_hand';
     this.currentPlayerIndex = 0;
-    this.message = 'Select a card from your hand.';
+    say(this, 'hachihachi.selectHand');
     debugLogger.log('hachihachi', 'Starting main play phase');
   }
 
@@ -674,9 +675,9 @@ export class HachiHachi {
 
       // Set appropriate message based on matches
       if (matches.length === 0) {
-        this.message = 'Click the card again to place on field, or click a different card';
+        say(this, 'hachihachi.handNoMatch');
       } else {
-        this.message = `Click matching ${card.month} card to capture, or click the card again to place on field`;
+        say(this, 'hachihachi.handMatch', { month: card.month });
       }
 
       return true;
@@ -697,7 +698,7 @@ export class HachiHachi {
 
         if (matches.length > 0) {
           // Matches exist - cannot place on field, must match
-          this.message = `You must match with a card on the field (${matches.length} match${matches.length > 1 ? 'es' : ''} available)`;
+          say(this, 'hachihachi.mustMatch', { count: matches.length });
           debugLogger.log('hachihachi', `❌ Cannot place card - matches exist`, {
             selectedCard: card.name,
             matches: matches.map(m => m.name)
@@ -724,9 +725,9 @@ export class HachiHachi {
 
         // Update message
         if (matches.length === 0) {
-          this.message = 'Click the card again to place on field, or click a different card';
+          say(this, 'hachihachi.handNoMatch');
         } else {
-          this.message = `Click matching ${card.month} card to capture, or click the card again to place on field`;
+          say(this, 'hachihachi.handMatch', { month: card.month });
         }
 
         return true;
@@ -758,7 +759,7 @@ export class HachiHachi {
     // Add to field
     this.field.push(card);
 
-    this.message = `${card.name} placed on field`;
+    say(this, 'hachihachi.placed', { player: this.currentPlayerIndex, players: this.players.length, card });
     debugLogger.log('hachihachi', `📌 Player ${this.currentPlayerIndex} placed ${card.name} on field (no match)`, {
       card: card.name,
       handSize: currentPlayer.hand.length,
@@ -817,7 +818,7 @@ export class HachiHachi {
           drawnCard: drawnCard.name,
           fieldCard: fieldCard.name
         });
-        this.message = `Cards must match by month! ${drawnCard.name} (${drawnCard.month}) cannot match ${fieldCard.name} (${fieldCard.month})`;
+        say(this, 'hachihachi.wrongMonth', { card: drawnCard, fieldCard });
         return false;
       }
 
@@ -874,7 +875,7 @@ export class HachiHachi {
             deckRemaining: this.deck.count
           });
           this.phase = 'shoubu_decision';
-          this.message = `Dekiyaku captured! Choose: SHOUBU (end round) or SAGE (continue playing)`;
+          say(this, 'hachihachi.dekiyakuDecision');
           // Trigger UI decision
           this._triggerShoubuSageDecision();
           return true;
@@ -940,7 +941,7 @@ export class HachiHachi {
         handCard: handCard.name,
         fieldCard: fieldCard.name
       });
-      this.message = `Cards must match by month! ${handCard.name} (${handCard.month}) cannot match ${fieldCard.name} (${fieldCard.month})`;
+      say(this, 'hachihachi.wrongMonth', { card: handCard, fieldCard });
       return false;
     }
 
@@ -954,7 +955,7 @@ export class HachiHachi {
       // Capture all 4
       currentPlayer.captured.push(handCard, ...hikiCards);
       this.field = this.field.filter(c => !hikiCards.includes(c));
-      this.message = `HIKI! Captured all 4 ${fieldCard.month}!`;
+      say(this, 'hachihachi.hiki', { player: this.currentPlayerIndex, players: this.players.length, month: fieldCard.month });
       debugLogger.log('hachihachi', `🎪 HIKI! Player ${this.currentPlayerIndex} captured all 4 ${fieldCard.month}!`, {
         hand: handCard.name,
         field: hikiCards.map(c => c.name),
@@ -1019,7 +1020,7 @@ export class HachiHachi {
           deckRemaining: this.deck.count
         });
         this.phase = 'shoubu_decision';
-        this.message = `Dekiyaku captured! Choose: SHOUBU (end round) or SAGE (continue playing)`;
+        say(this, 'hachihachi.dekiyakuDecision');
         // Trigger UI decision
         this._triggerShoubuSageDecision();
         return true;
@@ -1132,7 +1133,7 @@ export class HachiHachi {
             phase: 'shoubu_decision'
           });
           this.phase = 'shoubu_decision';
-          this.message = `Dekiyaku captured! Choose: SHOUBU (end round) or SAGE (continue playing)`;
+          say(this, 'hachihachi.dekiyakuDecision');
           // Trigger UI decision
           this._triggerShoubuSageDecision();
           return;
@@ -1160,7 +1161,7 @@ export class HachiHachi {
     } else if (matches.length > 1) {
       // Multiple matches (2 cards) - player/AI must choose which one to match
       this.phase = 'select_drawn_match';
-      this.message = `Drew ${card.name} - Select which card to match`;
+      say(this, 'hachihachi.drewChoose', { card });
       debugLogger.log('hachihachi', `📍 Entering select_drawn_match phase for Player ${this.currentPlayerIndex}`, {
         drawnCard: card.name,
         matchCount: matches.length,
@@ -1223,7 +1224,7 @@ export class HachiHachi {
             phase: 'shoubu_decision'
           });
           this.phase = 'shoubu_decision';
-          this.message = `Dekiyaku captured! Choose: SHOUBU (end round) or SAGE (continue playing)`;
+          say(this, 'hachihachi.dekiyakuDecision');
           // Trigger UI decision
           this._triggerShoubuSageDecision();
           return;
@@ -1304,7 +1305,7 @@ export class HachiHachi {
       if (this.currentPlayerIndex === 0) {
         // Human player's turn
         this.phase = 'select_hand';
-        this.message = 'Your turn! Select a card from your hand.';
+        say(this, 'hachihachi.selectHand');
       } else {
         // AI player's turn
         this.phase = 'opponent_turn';
@@ -1336,7 +1337,7 @@ export class HachiHachi {
 
     // Show the opponent's card before processing
     this.opponentPlayedCard = cardToPlay;
-    this.message = `Opponent plays ${cardToPlay.name}...`;
+    say(this, 'hachihachi.opponentPlays', { player: this.currentPlayerIndex, players: this.players.length, card: cardToPlay });
 
     // CRITICAL: Calculate fresh matches for this opponent's card, not reuse player's drawnCardMatches
     const freshMatches = this.field.filter(fc => fc.month === cardToPlay.month);
@@ -1932,6 +1933,7 @@ export class HachiHachi {
       fieldMultiplier: this.fieldMultiplier,
       parValue: this.PAR_VALUE,
       message: this.message,
+      messageKey: this.messageKey,
 
       // Card locations
       field: this.field,

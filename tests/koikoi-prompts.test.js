@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HANAFUDA_DECK, MONTHS } from '../src/data/cards.js';
 import { KoiKoi } from '../src/game/KoiKoi.js';
+import { formatMessage } from '../src/data/copy.js';
 
 // Call the prompt builder against a minimal game state, without starting a game loop
 const promptFor = (handCard, field) => {
   const ctx = {
     field,
     cardsMatch: KoiKoi.prototype.cardsMatch,
-    isBombCard: KoiKoi.prototype.isBombCard,
-    handSelectionMessage: KoiKoi.prototype.handSelectionMessage
+    isBombCard: KoiKoi.prototype.isBombCard
   };
-  return KoiKoi.prototype.getHandSelectionPrompt.call(ctx, handCard);
+  return formatMessage(...KoiKoi.prototype.handSelectionMessage.call(ctx, handCard)).text;
 };
 
 const april = HANAFUDA_DECK.filter(c => c.month === MONTHS.APRIL);
