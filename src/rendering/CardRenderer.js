@@ -660,7 +660,8 @@ export class CardRenderer {
    */
   drawLiftShadow(ctx, x, y, width, height, lift, uiScale = 1) {
     const h = Math.min(lift, 120) * uiScale;
-    const away = 10000; // device pixels
+    // Device px: past the whole backing store plus the blur, so the source rect never lands on it
+    const away = ctx.canvas.width + ctx.canvas.height + 1000;
     const m = ctx.getTransform();
     const k = Math.hypot(m.a, m.b) || 1; // CSS px -> device px
     const inv = m.inverse();
