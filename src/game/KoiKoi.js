@@ -10,7 +10,7 @@ import { debugLogger } from '../utils/DebugLogger.js';
 import { GAME_EVENTS, EventChannel } from './events.js';
 import { say, startRound } from './messages.js';
 import { schedule, cancelScheduled } from './roundTimers.js';
-import { createKoikoiState, displayScore, resolveScoring, scoreRound } from './koikoi/rulesCore.js';
+import { createKoikoiState, displayScore, firstPlayer, resolveScoring, scoreRound } from './koikoi/rulesCore.js';
 
 export class KoiKoi {
   constructor(gameOptions = null) {
@@ -38,7 +38,25 @@ export class KoiKoi {
       opponent: []
     };
 
-    this.reset();
+    // Nothing is dealt until startNewGame (#193): an empty board, no timers
+    this.clearBoard();
+    this.phase = 'setup';
+    this.selectedCards = [];
+    this.drawnCard = null;
+    this.drawnCardMatches = [];
+    this.announcedYaku = { player: null, opponent: null };
+    this.gameOver = true;
+  }
+
+  clearBoard() {
+    this.deck.reset();
+    this.field = [];
+    this.playerHand = [];
+    this.opponentHand = [];
+    this.playerCaptured = [];
+    this.opponentCaptured = [];
+    this.playerYaku = [];
+    this.opponentYaku = [];
   }
 
   /**
@@ -71,34 +89,10 @@ export class KoiKoi {
   }
 
   reset() {
-    this.deck.reset();
-    this.field = [];
-    this.playerHand = [];
-    this.opponentHand = [];
-    this.playerCaptured = [];
-    this.opponentCaptured = [];
-    this.playerYaku = [];
-    this.opponentYaku = [];
+    this.clearBoard();
 
-    // Determine who goes first
-    if (this.currentRound === 1) {
-      // First round: randomly choose (50/50)
-      this.firstPlayerThisGame = Math.random() < 0.5 ? 'player' : 'opponent';
-      this.currentPlayer = this.firstPlayerThisGame;
-    } else {
-      // Subsequent rounds: the round loser goes first next round (KoiKoi rule)
-      // If the previous round was a draw (no winner), keep the same first player as last round
-      if (this.lastRoundWinner === 'player') {
-        // Player won last round → opponent (loser) goes first
-        this.currentPlayer = 'opponent';
-      } else if (this.lastRoundWinner === 'opponent') {
-        // Opponent won last round → player (loser) goes first
-        this.currentPlayer = 'player';
-      } else {
-        // Draw or no clear winner last round → same player goes first as previous round
-        this.currentPlayer = this.currentPlayer || this.firstPlayerThisGame;
-      }
-    }
+    if (this.currentRound === 1) this.firstPlayerThisGame = Math.random() < 0.5 ? 'player' : 'opponent';
+    this.currentPlayer = firstPlayer(this);
 
     this.selectedCards = [];
     // Set initial phase based on who goes first
