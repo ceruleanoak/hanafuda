@@ -732,6 +732,9 @@ export class Card3DManager {
           } else {
             card3D.tweenTo({ x: pos.x, y: pos.y, z: pos.z }, this.getAnimationDuration(card3D, pos), 'easeInOutCubic');
           }
+        } else if (cardPreviousZone !== undefined && cardPreviousZone !== null && cardPreviousZone !== zone) {
+          // A card that changes zone while already moving is off the table too (#212)
+          card3D.beginTransit();
         }
         // Any other card already animating (tween or spring) continues
       } else {

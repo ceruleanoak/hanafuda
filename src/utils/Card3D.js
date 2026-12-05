@@ -602,6 +602,15 @@ export class Card3D {
   }
 
   /**
+   * Tween off the table (showcase and turn animations): the card is in transit,
+   * and casts a shadow, until it lands (#212). Same arguments as tweenTo.
+   */
+  flyTo(...tweenArgs) {
+    this.beginTransit();
+    this.tweenTo(...tweenArgs);
+  }
+
+  /**
    * The card has left one zone for another and is off the table until it
    * lands (settleLayer). Relayouts within a zone don't count.
    */
