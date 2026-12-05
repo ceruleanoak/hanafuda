@@ -50,6 +50,7 @@ export class CardInput {
     this.dragStartY = -1;
     this.isDragging = false;       // the press has moved past DRAG_THRESHOLD
     this.dropTargetCard3D = null;  // matching field card under the dragged card
+    this.pointerId = undefined;    // the pointer holding the press
 
     this.selectedCard3D = null;    // hand card selected for click-to-match (stays raised)
 
@@ -75,8 +76,8 @@ export class CardInput {
     this.canvas.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
     this.canvas.addEventListener('pointermove', (e) => this.handlePointerMove(e));
     this.canvas.addEventListener('pointerup', (e) => this.handlePointerUp(e));
-    this.canvas.addEventListener('pointercancel', () => this.handlePointerLeave());
-    this.canvas.addEventListener('pointerleave', () => this.handlePointerLeave());
+    this.canvas.addEventListener('pointercancel', (e) => this.handlePointerLeave(e));
+    this.canvas.addEventListener('pointerleave', (e) => this.handlePointerLeave(e));
     this.canvas.addEventListener('dblclick', (e) => this.handleDoubleClick(e));
   }
 
@@ -87,7 +88,17 @@ export class CardInput {
 
   // ---------------------------------------------------------------- gestures
 
+  /**
+   * One press at a time: while a card is pressed, other pointers (a second
+   * finger) are ignored, so they can't take over or strand it.
+   */
+  isOtherPointer(event) {
+    return this.draggedCard3D !== null && this.pointerId !== undefined &&
+      event?.pointerId !== undefined && event.pointerId !== this.pointerId;
+  }
+
   handlePointerDown(event) {
+    if (this.draggedCard3D) return; // a press is already in progress
     const { x, y } = this.toCanvas(event);
 
     if (this.input.style === INPUT_STYLES.FLIP) {
@@ -129,6 +140,7 @@ export class CardInput {
     this.dragStartX = x;
     this.dragStartY = y;
     this.isDragging = false; // becomes true once the pointer moves
+    this.pointerId = event.pointerId;
     // card3D.isDragging (the held layer) waits for the drag threshold, so a
     // plain click doesn't lift the card (#206)
     if (event.pointerId !== undefined && this.canvas.setPointerCapture) {
@@ -159,6 +171,7 @@ export class CardInput {
   }
 
   handlePointerMove(event) {
+    if (this.isOtherPointer(event)) return;
     const { x, y } = this.toCanvas(event);
     this.hoverX = x;
     this.hoverY = y;
@@ -180,6 +193,7 @@ export class CardInput {
   }
 
   handlePointerUp(event) {
+    if (this.isOtherPointer(event)) return;
     if (event.pointerType === 'touch') {
       // A finger has no hover: don't leave the last touched card lifted
       this.hoverX = -1;
@@ -206,7 +220,8 @@ export class CardInput {
    * a press doesn't get here until it ends; without it (or on pointercancel)
    * any press, dragged or not, is cancelled so it can't linger (#206).
    */
-  handlePointerLeave() {
+  handlePointerLeave(event) {
+    if (this.isOtherPointer(event)) return;
     this.hoverX = -1;
     this.hoverY = -1;
     if (this.draggedCard3D) {
@@ -277,8 +292,16 @@ export class CardInput {
     debugLogger.log('gameState', `Card dragged to field: ${this.draggedCardData.name}`, null);
     let placed = false;
     if (this.selectForDrop(this.draggedCardData)) {
-      placed = this.game.placeCardOnField(this.draggedCardData);
-      debugLogger.log('gameState', placed ? `✅ Card placed on field` : `❌ Failed to place card`, null);
+      const phase = this.game.getState().phase;
+      if (phase === 'select_field') {
+        placed = this.game.placeCardOnField(this.draggedCardData);
+        debugLogger.log('gameState', placed ? `✅ Card placed on field` : `❌ Failed to place card`, null);
+      } else {
+        // Out of the select phases, the selection itself played the card
+        // (bomb pass, gaji with no targets); still selecting (gaji targets)
+        // means it wasn't, and it goes home
+        placed = !SELECT_PHASES.has(phase);
+      }
       this.onChange();
     }
 
@@ -372,6 +395,7 @@ export class CardInput {
     this.draggedCardData = null;
     this.isDragging = false;
     this.dropTargetCard3D = null;
+    this.pointerId = undefined;
   }
 
   /** Cancel a press or drag and send the card back home. */

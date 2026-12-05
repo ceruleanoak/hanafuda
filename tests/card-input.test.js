@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HANAFUDA_DECK, MONTHS } from '../src/data/cards.js';
 import { KoiKoi } from '../src/game/KoiKoi.js';
+import { KoiKoiShop } from '../src/game/KoiKoiShop.js';
 import { CardInput } from '../src/ui/CardInput.js';
 import { getMode } from '../src/modes/registry.js';
 
@@ -338,4 +339,54 @@ test('switching from Sakura mid-gaji to Match stops the pulse', (t) => {
   input.update(0);
   assert.equal(input.gajiPulseCard3D, null);
   assert.equal(input.gajiPulseInterval, null);
+});
+
+test('a second finger can neither take over nor strand a card being dragged', (t) => {
+  const { game, input, cards, aug, jan1, at } = setup(t);
+  const finger1 = (p) => ({ ...p, pointerId: 1, pointerType: 'touch' });
+  const finger2 = (p) => ({ ...p, pointerId: 2, pointerType: 'touch' });
+  input.handlePointerDown(finger1(at(aug)));
+  input.handlePointerMove(finger1({ clientX: TABLE.x, clientY: TABLE.y }));
+
+  input.handlePointerDown(finger2(at(jan1)));
+  assert.equal(input.draggedCard3D, cards.get(aug.id), 'the first press keeps its card');
+  input.handlePointerMove(finger2({ clientX: 50, clientY: 50 }));
+  assert.equal(cards.get(aug.id).x, TABLE.x, 'moves from another pointer are ignored');
+  input.handlePointerUp(finger2(at(jan1)));
+  assert.equal(game.phase, 'select_hand', 'the second tap selected nothing');
+
+  input.handlePointerUp(finger1({ clientX: TABLE.x, clientY: TABLE.y }));
+  assert.equal(onField(game, aug), true, 'the first drag completes');
+  assert.equal(cards.get(aug.id).isDragging, false);
+  assert.equal(input.draggedCard3D, null);
+});
+
+test('a bomb card dragged to the table is passed, not sent home', (t) => {
+  const { game, input, cards, at, drag } = setup(t);
+  const bomb = game.createBombCard();
+  game.playerHand.push(bomb);
+  cards.set(bomb.id, fakeCard3D(bomb, 'player0Hand', 560, HAND_Y));
+  drag(bomb, { clientX: TABLE.x, clientY: TABLE.y });
+  assert.equal(inHand(game, bomb), false);
+  assert.equal(game.phase, 'drawing');
+  assert.equal(cards.get(bomb.id).tweens.length, 0, 'no return tween for a played card');
+  assert.equal(input.draggedCard3D, null);
+});
+
+test('Shop: a card dragged to the table is placed and counted, not sent home', (t) => {
+  const [jan1, jan2, janField] = ofMonth(MONTHS.JANUARY);
+  const [aug] = ofMonth(MONTHS.AUGUST);
+  const game = new KoiKoiShop(options);
+  game.gameOver = false;
+  game.currentPlayer = 'player';
+  game.phase = 'select_hand';
+  game.selectedCards = [];
+  game.playerHand = [jan1, jan2, aug];
+  game.field = [janField, ...ofMonth(MONTHS.DECEMBER).slice(0, 2)];
+  game.drawPhase = () => { game.phase = 'drawing'; };
+  const { cards, drag } = setup(t, { modeId: 'shop', game });
+  drag(aug, { clientX: TABLE.x, clientY: TABLE.y });
+  assert.equal(onField(game, aug), true);
+  assert.equal(game.playerFieldDiscards, 1);
+  assert.equal(cards.get(aug.id).tweens.length, 0, 'no return tween after a successful place');
 });
