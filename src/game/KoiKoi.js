@@ -302,7 +302,10 @@ export class KoiKoi {
    * Auto-match card on double-click - automatically find and capture match or place card
    */
   autoMatchCard(card) {
-    if (this.gameOver || this.currentPlayer !== 'player' || this.phase !== 'select_hand') {
+    // A double-click arrives after its own first click, which already selected the card
+    // (select_hand -> select_field). Accept that state too, or matched cards never capture (#199).
+    const selectedByThisClick = this.phase === 'select_field' && this.selectedCards[0]?.id === card.id;
+    if (this.gameOver || this.currentPlayer !== 'player' || (this.phase !== 'select_hand' && !selectedByThisClick)) {
       return false;
     }
 
@@ -328,6 +331,7 @@ export class KoiKoi {
       const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
       if (cardIndex >= 0) {
         const playedCard = this.playerHand.splice(cardIndex, 1)[0];
+        this.selectedCards = [];
 
         // Check for 4-card same-month capture
         if (this.checkFourCardCapture(playedCard, 'player')) {
