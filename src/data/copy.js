@@ -145,7 +145,7 @@ export const COPY = Object.freeze({
   },
   'sakura.handOneMatch': {
     kind: PROMPT,
-    text: ({ month }) => `Click the ${month} card to take it (or click your card again to place it)`
+    text: ({ month }) => `Click the ${month} card on the field to take it`
   },
   'sakura.handChoose': { kind: PROMPT, text: () => 'Choose which matching card to take' },
   'sakura.handHiki': { kind: PROMPT, text: () => 'Hiki! Click any matching card to take all four' },
@@ -210,7 +210,7 @@ export const COPY = Object.freeze({
   },
   'hachihachi.handMatch': {
     kind: PROMPT,
-    text: ({ month }) => `Click a matching ${month} card to take it, or click your card again to place it`
+    text: ({ month }) => `Click a matching ${month} card on the field to take it`
   },
   'hachihachi.mustMatch': {
     kind: PROMPT,
