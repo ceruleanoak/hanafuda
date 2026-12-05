@@ -44,6 +44,28 @@ export const SETUP_STEPS = Object.freeze({
 });
 
 /**
+ * How the board takes input (src/ui/CardInput.js, roadmap phase 6b).
+ * - play: press, drag and click hand and field cards to capture
+ * - flip: a press flips the card (Match)
+ */
+export const INPUT_STYLES = Object.freeze({
+  PLAY: 'play',
+  FLIP: 'flip'
+});
+
+/**
+ * What double-clicking a hand card does.
+ * - autoMatch: capture its field match (the game must offer autoMatchCard)
+ * - placeUnmatched: place it on the field when it has no match
+ * - none: nothing
+ */
+export const DOUBLE_CLICK = Object.freeze({
+  AUTO_MATCH: 'autoMatch',
+  PLACE_UNMATCHED: 'placeUnmatched',
+  NONE: 'none'
+});
+
+/**
  * @typedef {object} ModeDescriptor
  * @property {string} id - stored in localStorage and the mode <select>
  * @property {string} label - mode <select> text
@@ -53,6 +75,7 @@ export const SETUP_STEPS = Object.freeze({
  * @property {Array<keyof MENU_ITEMS>} menuItems - mode-specific ☰ menu items
  * @property {string} setup - one of SETUP_STEPS
  * @property {string} instructions - instructions line under the board
+ * @property {{ style: string, doubleClick: string }} input - INPUT_STYLES and DOUBLE_CLICK values
  * @property {boolean} [showsWinCondition] - keep the bonus-chance display when entering
  * @property {(app: object) => void} [enter] - replaces the setup step when switching to this mode
  *
@@ -73,7 +96,8 @@ const MODES = [
     headerItems: ['score', 'trickList'],
     menuItems: ['bombRule'],
     setup: SETUP_STEPS.ROUNDS,
-    instructions: 'Click cards to select them'
+    instructions: 'Click cards to select them',
+    input: Object.freeze({ style: INPUT_STYLES.PLAY, doubleClick: DOUBLE_CLICK.AUTO_MATCH })
   },
   {
     id: 'sakura',
@@ -83,7 +107,8 @@ const MODES = [
     headerItems: ['score', 'trickList'],
     menuItems: ['variations'],
     setup: SETUP_STEPS.PLAYERS_THEN_ROUNDS,
-    instructions: 'Sakura (Hawaiian Hanafuda) - Click cards to select them'
+    instructions: 'Sakura (Hawaiian Hanafuda) - Click cards to select them',
+    input: Object.freeze({ style: INPUT_STYLES.PLAY, doubleClick: DOUBLE_CLICK.NONE })
   },
   {
     id: 'hachihachi',
@@ -96,7 +121,8 @@ const MODES = [
     headerItems: ['score', 'trickList'],
     menuItems: [],
     setup: SETUP_STEPS.ROUNDS,
-    instructions: 'Hachi-Hachi (88) - 3-player game with Sage/Shoubu decisions'
+    instructions: 'Hachi-Hachi (88) - 3-player game with Sage/Shoubu decisions',
+    input: Object.freeze({ style: INPUT_STYLES.PLAY, doubleClick: DOUBLE_CLICK.PLACE_UNMATCHED })
   },
   {
     id: 'match',
@@ -107,6 +133,7 @@ const MODES = [
     menuItems: [],
     setup: SETUP_STEPS.MATCH_OPTIONS,
     instructions: 'Click cards to flip and find matching pairs!',
+    input: Object.freeze({ style: INPUT_STYLES.FLIP, doubleClick: DOUBLE_CLICK.NONE }),
     enter: enterMatchMode
   },
   {
@@ -118,6 +145,7 @@ const MODES = [
     menuItems: [],
     setup: SETUP_STEPS.SHOP,
     instructions: 'Achieve your bonus chance!',
+    input: Object.freeze({ style: INPUT_STYLES.PLAY, doubleClick: DOUBLE_CLICK.AUTO_MATCH }),
     showsWinCondition: true
   }
 ].map(Object.freeze);

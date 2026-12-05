@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { listModes, getMode, DEFAULT_MODE_ID, HEADER_ITEMS, MENU_ITEMS, SETUP_STEPS } from '../src/modes/registry.js';
+import { listModes, getMode, DEFAULT_MODE_ID, HEADER_ITEMS, MENU_ITEMS, SETUP_STEPS, INPUT_STYLES, DOUBLE_CLICK } from '../src/modes/registry.js';
 import { GAME_EVENTS } from '../src/game/events.js';
 
 const options = { get: () => undefined };
@@ -47,6 +47,22 @@ for (const mode of listModes()) {
       assert.ok(Object.hasOwn(MENU_ITEMS, item), `unknown menu item ${item}`);
     }
     if (mode.enter !== undefined) assert.equal(typeof mode.enter, 'function');
+    assert.ok(Object.isFrozen(mode.input), 'input is frozen');
+    assert.ok(Object.values(INPUT_STYLES).includes(mode.input.style), `unknown input style ${mode.input.style}`);
+    assert.ok(Object.values(DOUBLE_CLICK).includes(mode.input.doubleClick), `unknown double-click ${mode.input.doubleClick}`);
+  });
+
+  test(`${mode.id}: the game offers what its input style calls`, (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    const game = mode.createGame(options);
+    const needs = {
+      [INPUT_STYLES.PLAY]: ['selectCard', 'placeCardOnField'],
+      [INPUT_STYLES.FLIP]: ['handleCardClick']
+    }[mode.input.style];
+    if (mode.input.doubleClick === DOUBLE_CLICK.AUTO_MATCH) needs.push('autoMatchCard');
+    for (const name of needs) {
+      assert.equal(typeof game[name], 'function', `${mode.id} input calls ${name}`);
+    }
   });
 
   test(`${mode.id}: createGame builds a game that speaks the event contract and starts`, (t) => {

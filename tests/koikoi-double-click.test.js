@@ -54,10 +54,3 @@ test('auto-match is refused outside the player\'s hand-selection phases', (t) =>
   game.selectedCards = [{ id: jan1.id, owner: 'player' }];
   assert.equal(game.autoMatchCard(jan1), false);
 });
-
-test('the double-click handler only calls autoMatchCard on games that offer it', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const src = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  const handler = src.slice(src.indexOf('handleDoubleClick(event)'), src.indexOf('handleMouseMove(event)'));
-  assert.match(handler, /typeof this\.game\.autoMatchCard === 'function'/);
-});

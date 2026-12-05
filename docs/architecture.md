@@ -31,7 +31,7 @@ main.js     orchestrator: boot, game loop, dispatch                          no 
 
 Control payloads such as `TEYAKU_PAYMENT`'s `onContinue` belong to one owner, the modal that advances the game. Passive listeners, such as a help bar, must not call them. Also note that attaching any `ROUND_SUMMARY` listener to Koi-Koi turns off its headless fallback, which otherwise advances the round itself.
 
-**Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `menuItems` (mode-specific ☰ menu items), `setup`, `instructions`, and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
+**Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `menuItems` (mode-specific ☰ menu items), `setup`, `instructions`, `input` (input style and double-click behaviour, read by `src/ui/CardInput.js`), and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
 
 **Render layers** (ADR 0005): draw order is the frozen `RENDER_LAYERS` table in `src/utils/renderLayers.js`. Zone configs name their layer from it. Only `Card3D` writes layers, through `setLayer`, `liftToAnimationLayer` and `settleLayer`. Hovered and held cards are raised by `getDrawLayer()`, which drawing and hit testing both use. Only off-table cards cast a shadow, and it grows with `getLift()`: held, presented (drawn or played card) or travelling between zones.
 
@@ -111,7 +111,7 @@ Each PR does one class of change and links its issue. **Merge gate** (owner deci
 
 **New game mode**
 1. Game class implementing the mode contract: `startNewGame`, `getState`, `selectCard`, `reset`, `on(event)`.
-2. Descriptor in `src/modes/` (id, label, game factory, header items, help prompts, options, layout, trick table).
+2. Descriptor in `src/modes/` (id, label, game factory, header items, help prompts, options, layout, trick table, `input`).
 3. Layout config in `LayoutManager`, using `RENDER_LAYERS` constants.
 4. Yaku and value tables in `src/data/`; copy keys for every message.
 5. Passes the contract smoke test that runs every registered mode.
@@ -134,6 +134,6 @@ Each phase builds a seam, fixes its open bugs through that seam, and then turns 
 | 3 | Mode registry + event channel | – | A2 ratchet (47 → 27), A3 |
 | 4 | UI shell: ☰ menu, help bar + copy, modals out of `main.js` | #167, #165, #169 | A2 → 0, A8, A1 ratchet |
 | 5 | Render contracts: 5a `RENDER_LAYERS`, `Card3D.setLayer`, hold layer + shadows (ADR 0005); 5b `pile` layout | #174, #176 | A7 → 0 (5a) |
-| 6 | Input and animation sequences out of `main.js` | #162 | A1 ratchet |
+| 6 | Input and animation sequences out of `main.js`: 6a dead sequence code (#218); 6b `CardInput` + descriptor `input` (ADR 0003 addendum) | #162 | A1 ratchet |
 
 Phase 0 comes first. Phases 1, 2 and 5 touch separate files and can run in parallel. Phase 3 follows 1, phase 4 follows 3, and phase 6 comes last.
