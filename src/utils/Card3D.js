@@ -4,6 +4,7 @@
  */
 
 import { debugLogger } from './DebugLogger.js';
+import { RENDER_LAYERS, LIFT, DISPLAY_ZONES, isRenderLayer } from './renderLayers.js';
 
 /**
  * Easing functions for tween animations
@@ -96,8 +97,10 @@ export class Card3D {
     // ===== RENDERING & CULLING =====
     this.screenAABB = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
     this.isVisible = true;
-    this.renderLayer = 3; // Rendering priority (higher = drawn later)
-    this.homeRenderLayer = 3; // Original render layer before animation elevation
+    // Layers are written only through setLayer/liftToAnimationLayer/settleLayer (A7)
+    this.renderLayer = RENDER_LAYERS.FIELD; // Current layer (higher = drawn later)
+    this.homeRenderLayer = RENDER_LAYERS.FIELD; // The home zone's layer, restored when a card lands
+    this.isDisplayAnimating = false; // On the animation layer until it lands
 
     // ===== STATE TRACKING =====
     this.isAtHome = true;
@@ -217,12 +220,7 @@ export class Card3D {
         this.z = this.homePosition.z || 0;
       }
 
-      // Only restore render layer if not in a display zone (drawnCard, opponentPlayedCard)
-      // These zones keep the card in animation layer between tweens
-      if (this.homeZone !== 'drawnCard' && this.homeZone !== 'opponentPlayedCard') {
-        this.renderLayer = this.homeRenderLayer;
-        this.isDisplayAnimating = false;
-      }
+      this.settleLayer();
 
       // Complete
       this.animationMode = 'idle';
@@ -373,12 +371,7 @@ export class Card3D {
 
       // Reset Z to 0 after animation completes
       this.z = 0;
-      // Only restore render layer if not in a display zone (drawnCard, opponentPlayedCard)
-      // These zones keep the card in animation layer between tweens
-      if (this.homeZone !== 'drawnCard' && this.homeZone !== 'opponentPlayedCard') {
-        this.renderLayer = this.homeRenderLayer;
-        this.isDisplayAnimating = false;
-      }
+      this.settleLayer();
 
       if (this.onArriveAtHome) {
         this.onArriveAtHome();
@@ -520,11 +513,8 @@ export class Card3D {
     // Never elevate hand zone cards - they should always stay at Z=0
     if (isDisplayAnimation && this.homeZone && !this.homeZone.includes('Hand')) {
       this.z = 100;
-      // Save current render layer and elevate to ensure animated card renders on top
-      this.homeRenderLayer = this.renderLayer;
-      this.renderLayer = 10;
-      // Flag that this is a display animation to preserve layer across zone changes
-      this.isDisplayAnimating = true;
+      // Draw on top until it lands; the home layer is kept by setLayer()
+      this.liftToAnimationLayer();
     }
   }
 
@@ -587,6 +577,61 @@ export class Card3D {
   }
 
   /**
+   * Set the layer of the card's home zone (A7: the only way zones set layers).
+   * A card in flight on the animation layer keeps drawing on top and takes
+   * the new layer when it lands (settleLayer).
+   * @param {number} layer - a RENDER_LAYERS value
+   */
+  setLayer(layer) {
+    if (!isRenderLayer(layer)) {
+      throw new Error(`Unknown render layer: ${layer}. Use a RENDER_LAYERS constant.`);
+    }
+    this.homeRenderLayer = layer;
+    if (!this.isDisplayAnimating) {
+      this.renderLayer = layer;
+    }
+  }
+
+  /**
+   * Draw above everything while a display animation or capture arc runs.
+   */
+  liftToAnimationLayer() {
+    this.renderLayer = RENDER_LAYERS.ANIMATION;
+    this.isDisplayAnimating = true;
+  }
+
+  /**
+   * Return to the home zone's layer once the card has landed. Display zones
+   * (drawn card, opponent's played card) stay on the animation layer.
+   */
+  settleLayer() {
+    if (DISPLAY_ZONES.includes(this.homeZone)) return;
+    this.renderLayer = this.homeRenderLayer;
+    this.isDisplayAnimating = false;
+  }
+
+  /**
+   * The layer used for draw order and hit testing. Held and hovered cards are
+   * raised here instead of in renderLayer, so a tween finishing while the card
+   * is held can't drop it below the table (#174).
+   */
+  getDrawLayer() {
+    if (this.isDragging) return Math.max(this.renderLayer, RENDER_LAYERS.HELD);
+    if (this.isHovered) return Math.max(this.renderLayer, RENDER_LAYERS.HOVER);
+    return this.renderLayer;
+  }
+
+  /**
+   * How high the card is lifted off the table, for its shadow. Resting cards
+   * have no lift; fan z offsets are only for draw order.
+   */
+  getLift() {
+    if (this.isDragging) return Math.max(this.z, LIFT.HELD);
+    if (this.isHovered) return Math.max(this.z, LIFT.HOVER);
+    return this.renderLayer === RENDER_LAYERS.ANIMATION ? this.z : 0;
+  }
+
+  /**
    * Get scale factor with subtle Z-based lift effect
    * Scale is proportional to Z position: grows as card lifts off table
    * Only applies when card is in animation render layer (10)
@@ -594,10 +639,9 @@ export class Card3D {
    * At Z=100: scale = 1.05x (5% larger)
    */
   getScale() {
-    // Only apply lift scale when card is in animation layer (renderLayer = 10)
-    // This ensures the lift effect is only visible during actual display animations
-    // Field cards stay at renderLayer 0-2, so they never get scaled by z
-    if (this.renderLayer === 10) {
+    // Only apply lift scale on the animation layer, so the lift effect is only
+    // visible during display animations; cards at rest are never scaled by z
+    if (this.renderLayer === RENDER_LAYERS.ANIMATION) {
       const liftScale = 1.0 + (this.z / 100) * 0.3;
       return this.scale * liftScale;
     }
@@ -645,6 +689,7 @@ export class Card3D {
       this.faceUpVelocity = 0;
       this.animationMode = 'idle';
       this.isAtHome = true;
+      this.settleLayer();
     }
   }
 
@@ -679,6 +724,9 @@ export class Card3D {
     this.animationMode = 'idle';
     this.isAtHome = true;
     this.isDragging = false;
+    this.renderLayer = RENDER_LAYERS.FIELD;
+    this.homeRenderLayer = RENDER_LAYERS.FIELD;
+    this.isDisplayAnimating = false;
     this.isActive = true;
     this.onAnimationComplete = null;
     this.onArriveAtHome = null;

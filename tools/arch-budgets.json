@@ -15,7 +15,7 @@
     "A5-seat-ternaries": 1,
     "A6-endround-calls": 11,
     "A6-multiplier-flags": 0,
-    "A7-render-layer-writes": 6,
+    "A7-render-layer-writes": 0,
     "A8-message-literals": 0,
     "A9-console-log": 94
   }

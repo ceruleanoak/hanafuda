@@ -3,6 +3,7 @@
  */
 
 import { versionedUrl } from '../utils/version.js';
+import { RENDER_LAYERS } from '../utils/renderLayers.js';
 
 export class CardRenderer {
   constructor() {
@@ -645,6 +646,36 @@ export class CardRenderer {
   }
 
   /**
+   * Draw a soft shadow under a lifted card (hovered, held, or in flight, #174).
+   * The higher the lift, the larger, softer and further offset the shadow, so
+   * a held card reads as higher than a hovered one. Only the shadow is drawn:
+   * the shape is filled far off-canvas and the shadow offset brings it back.
+   *
+   * Canvas shadow offsets and blur are in device pixels and ignore the current
+   * transform (devicePixelRatio scale, browser zoom, card rotation). So the
+   * off-canvas jump is a device-space vector mapped back through the inverse
+   * transform, and the offset and blur are scaled to device pixels.
+   * @param {number} lift - Card3D.getLift(), in z units
+   * @param {number} uiScale - Card3D.baseScale, so shadows shrink with the board
+   */
+  drawLiftShadow(ctx, x, y, width, height, lift, uiScale = 1) {
+    const h = Math.min(lift, 120) * uiScale;
+    // Device px: past the whole backing store plus the blur, so the source rect never lands on it
+    const away = ctx.canvas.width + ctx.canvas.height + 1000;
+    const m = ctx.getTransform();
+    const k = Math.hypot(m.a, m.b) || 1; // CSS px -> device px
+    const inv = m.inverse();
+    ctx.save();
+    ctx.shadowColor = `rgba(0, 0, 0, ${Math.max(0.2, 0.4 - h * 0.0015)})`;
+    ctx.shadowBlur = (4 + h * 0.3) * k;
+    ctx.shadowOffsetX = away + h * 0.15 * k;
+    ctx.shadowOffsetY = (2 + h * 0.3) * k;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x - inv.a * away, y - inv.b * away, width, height);
+    ctx.restore();
+  }
+
+  /**
    * Draw a Card3D with scale and face-up/down blending
    * @param {CanvasRenderingContext2D} ctx
    * @param {Card3D} card3D - Card3D instance
@@ -677,11 +708,13 @@ export class CardRenderer {
     // Apply opacity
     ctx.globalAlpha = opacity;
 
-    // Draw drop shadow effect for all cards (both static and animating)
+    // Shadows follow draw order: lifted cards (hovered, held, in flight) get a
+    // shadow sized by lift; cards resting on the table keep the flat drop shadow
     const faceUp = card3D.faceUp;
-    // Show shadow for animating cards (renderLayer 10, z > 0) OR static cards (always show shadow)
-    const shouldShowShadow = (card3D.renderLayer === 10 && card3D.z > 0) || (card3D.renderLayer < 10);
-    if (shouldShowShadow) {
+    const lift = card3D.getLift();
+    if (lift > 0) {
+      this.drawLiftShadow(ctx, x, y, scaledWidth, scaledHeight, lift, card3D.baseScale);
+    } else if (card3D.renderLayer !== RENDER_LAYERS.ANIMATION) {
       // Shadow uses the same center point as the card (card3D.x, card3D.y)
       this.drawDropShadow(ctx, card3D.x, card3D.y, scaledWidth, scaledHeight, card3D.z);
     }

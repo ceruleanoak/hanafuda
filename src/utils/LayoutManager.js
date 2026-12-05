@@ -3,6 +3,8 @@
  * Uses fixed anchor points for predictable animations
  */
 
+import { RENDER_LAYERS } from './renderLayers.js';
+
 // Offset for header height (50px to account for the game header covering the game area)
 const HEADER_OFFSET = 50;
 
@@ -237,7 +239,7 @@ export class LayoutManager {
         position: { x: centerX, y: 90 + HEADER_OFFSET }, // Center-top of screen
         offset: { x: 0, y: 0, z: 0 },
         faceUp: 1,
-        renderLayer: 6 // Above everything else to show prominently
+        renderLayer: RENDER_LAYERS.DRAWN_CARD // Above every zone to show prominently
       },
 
       opponentPlayedCard: {
@@ -245,7 +247,7 @@ export class LayoutManager {
         position: { x: centerX, y: 120 + HEADER_OFFSET }, // Center-top of screen, below drawnCard
         offset: { x: 0, y: 0, z: 0 },
         faceUp: 1,
-        renderLayer: 5 // Below drawnCard but above most other elements
+        renderLayer: RENDER_LAYERS.PLAYED_CARD // Below drawnCard but above most other elements
       },
 
       field: {
@@ -258,7 +260,7 @@ export class LayoutManager {
         rowSpacing: 180, // Increased from default 160 to prevent overlap (card height is 140)
         useFixedPositions: true,
         faceUp: 1,
-        renderLayer: 3
+        renderLayer: RENDER_LAYERS.FIELD
       }
     };
 
@@ -275,7 +277,7 @@ export class LayoutManager {
             spacing: 115,
             maxCards: 8,
             faceUp: 1,
-            renderLayer: 5,
+            renderLayer: RENDER_LAYERS.HAND,
             hoverLift: 20
           },
           player1Hand: {
@@ -285,7 +287,7 @@ export class LayoutManager {
             spacing: 115,
             maxCards: 8,
             faceUp: 0,
-            renderLayer: 5
+            renderLayer: RENDER_LAYERS.HAND
           },
           player0Trick: {
             type: 'fan',
@@ -293,7 +295,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: 8, z: 2 },
             maxVisible: 5,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player1Trick: {
             type: 'fan',
@@ -301,7 +303,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: 8, z: 2 },
             maxVisible: 5,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player0Teyaku: {
             type: 'row',
@@ -310,7 +312,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           },
           player1Teyaku: {
             type: 'row',
@@ -319,7 +321,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           }
         };
       } else if (playerCount === 3) {
@@ -333,7 +335,7 @@ export class LayoutManager {
             spacing: 115,
             maxCards: 7,
             faceUp: 1,
-            renderLayer: 5,
+            renderLayer: RENDER_LAYERS.HAND,
             hoverLift: 20
           },
           player1Hand: {
@@ -342,7 +344,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: -8, z: 2 },
             maxVisible: 5,
             faceUp: 0,
-            renderLayer: 5
+            renderLayer: RENDER_LAYERS.HAND
           },
           player2Hand: {
             type: 'fan',
@@ -350,7 +352,7 @@ export class LayoutManager {
             fanOffset: { x: -8, y: -8, z: 2 },
             maxVisible: 5,
             faceUp: 0,
-            renderLayer: 5
+            renderLayer: RENDER_LAYERS.HAND
           },
           player0Trick: {
             type: 'fan',
@@ -358,7 +360,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: 8, z: 2 },
             maxVisible: 5,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player1Trick: {
             type: 'fan',
@@ -366,7 +368,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: -8, z: 2 },
             maxVisible: 4,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player2Trick: {
             type: 'fan',
@@ -374,7 +376,7 @@ export class LayoutManager {
             fanOffset: { x: -8, y: -8, z: 2 },
             maxVisible: 4,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player0Teyaku: {
             type: 'row',
@@ -383,7 +385,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           },
           player1Teyaku: {
             type: 'row',
@@ -391,7 +393,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           },
           player2Teyaku: {
             type: 'row',
@@ -399,7 +401,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           }
         };
       } else if (playerCount === 4) {
@@ -415,7 +417,7 @@ export class LayoutManager {
             spacing: 115,
             maxCards: 5,
             faceUp: 1,
-            renderLayer: 5,
+            renderLayer: RENDER_LAYERS.HAND,
             hoverLift: 20
           },
           player1Hand: {
@@ -424,7 +426,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: 8, z: 2 },
             maxVisible: 5,
             faceUp: 0,
-            renderLayer: 5
+            renderLayer: RENDER_LAYERS.HAND
           },
           player2Hand: {
             type: 'row',
@@ -433,7 +435,7 @@ export class LayoutManager {
             spacing: 115,
             maxCards: 5,
             faceUp: 0,
-            renderLayer: 5
+            renderLayer: RENDER_LAYERS.HAND
           },
           player3Hand: {
             type: 'fan',
@@ -441,7 +443,7 @@ export class LayoutManager {
             fanOffset: { x: -8, y: 8, z: 2 },
             maxVisible: 5,
             faceUp: 0,
-            renderLayer: 5
+            renderLayer: RENDER_LAYERS.HAND
           },
           player0Trick: {
             type: 'fan',
@@ -449,7 +451,7 @@ export class LayoutManager {
             fanOffset: { x: -8, y: -8, z: 2 },
             maxVisible: 6,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player1Trick: {
             type: 'fan',
@@ -457,7 +459,7 @@ export class LayoutManager {
             fanOffset: { x: 8, y: -8, z: 2 },
             maxVisible: 6,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player2Trick: {
             type: 'fan',
@@ -465,7 +467,7 @@ export class LayoutManager {
             fanOffset: { x: -8, y: 8, z: 2 },
             maxVisible: 6,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player3Trick: {
             type: 'fan',
@@ -473,7 +475,7 @@ export class LayoutManager {
             fanOffset: { x: -8, y: 8, z: 2 },
             maxVisible: 6,
             faceUp: 1,
-            renderLayer: 2
+            renderLayer: RENDER_LAYERS.TRICK
           },
           player0Teyaku: {
             type: 'row',
@@ -481,7 +483,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           },
           player1Teyaku: {
             type: 'row',
@@ -489,7 +491,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           },
           player2Teyaku: {
             type: 'row',
@@ -497,7 +499,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           },
           player3Teyaku: {
             type: 'row',
@@ -505,7 +507,7 @@ export class LayoutManager {
             spacing: 60,
             maxCards: 4,
             faceUp: 1,
-            renderLayer: 3
+            renderLayer: RENDER_LAYERS.FIELD
           }
         };
       }
@@ -524,7 +526,7 @@ export class LayoutManager {
         centerX: centerX,
         spacing: 115,
         faceUp: 1,
-        renderLayer: 5
+        renderLayer: RENDER_LAYERS.HAND
       }, uiScale);
     }
     return LayoutManager._scaleConfig(allConfigs[zoneName], uiScale);

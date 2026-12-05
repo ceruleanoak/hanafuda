@@ -6,7 +6,7 @@
 - **`main.js` is an orchestrator.** New behaviour goes into a module (`src/ui/`, `src/game/`, `src/modes/`), never into `main.js` (A1).
 - **One source of truth per decision.** Rule numbers go in data tables (`src/data/`, or `YAKU_POINTS` in `Yaku.js`). Koi-koi round end and multipliers are decided in one place (A4, A6).
 - **No mode branches** (`mode === 'sakura'`, `isSakuraMode`) outside `src/modes/` (A2). **No DOM/storage** in `src/game/` (A3).
-- **Seat-indexed state**, not `player === 'player' ? … : …` (A5). **Render layers** are written only through `Card3D` (A7).
+- **Seat-indexed state**, not `player === 'player' ? … : …` (A5). **Render layers** are `RENDER_LAYERS` constants, written only through `Card3D.setLayer` (A7, ADR 0005).
 - **Player-facing text** goes in copy keys (`src/data/copy.js`, `say(game, key, params)`; ADR 0004), not inline `this.message = '...'` (A8). Use **`debugLogger`**, not `console.log` (A9).
 - **Rules changes ship with tests** in `tests/` (`npm test`, `node --test`) (A10).
 - **If a budget fails:** move the code to the right module (Path A/B in `docs/architecture.md`). Never raise a pattern budget. Never raise the `main.js` budget.
