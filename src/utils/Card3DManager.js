@@ -209,11 +209,7 @@ export class Card3DManager {
     const peakScale = 0;
 
     // Starting position: calculate deck position from field grid (gridSlot 0)
-    const fieldConfig = LayoutManager.getZoneConfig('field', this.viewportWidth, this.viewportHeight, this.playerCount);
-    const layoutManager = new LayoutManager();
-    const dummyCard = { gridSlot: 0 };
-    const positions = layoutManager.layoutGrid([dummyCard], fieldConfig);
-    const slot0Position = positions[0];
+    const slot0Position = this.getDeckPosition();
 
     const startX = slot0Position.x;
     const startY = slot0Position.y;
@@ -272,18 +268,17 @@ export class Card3DManager {
     }
 
     // Build current zone mapping from game state
-    const currentMapping = this.buildZoneMapping(gameState);
+    const cardDataById = new Map();
+    const currentMapping = this.buildZoneMapping(gameState, cardDataById);
 
     // Detect cards that changed zones
     for (const [cardId, newZone] of currentMapping) {
-      const card3D = this.cards.get(cardId);
+      let card3D = this.cards.get(cardId);
       if (!card3D) {
-        // Card not yet initialized in Card3D system - skip it
-        // This can happen during initial setup or after switching game modes
-        if (newZone === 'drawnCard' || newZone === 'opponentPlayedCard') {
-          debugLogger.log('3dCards', `⚠️ Card ${cardId} should be in ${newZone} but not found in Card3D system`, { cardId });
-        }
-        continue;
+        // Before the first deal (or mid mode switch) the system is empty: skip
+        if (this.cards.size === 0) continue;
+        // A card created mid-round (bomb cards) gets a Card3D that enters from the deck
+        card3D = this.spawnCard(cardDataById.get(cardId));
       }
 
       if (card3D.homeZone !== newZone) {
@@ -291,20 +286,61 @@ export class Card3DManager {
       }
     }
 
+    // Spawned cards that left the game (a bomb card was played) leave the table
+    for (const card3D of [...this.cards.values()]) {
+      if (card3D.spawned && !currentMapping.has(card3D.id)) this.despawnCard(card3D);
+    }
+
     // Update layouts for dirty zones
     this.updateDirtyZones();
   }
 
   /**
+   * Create a Card3D for a card that joined the game after the deal (e.g. a bomb card).
+   * It starts face down on the deck and animates to its zone on the next relayout.
+   */
+  spawnCard(cardData) {
+    const deck = this.getDeckPosition();
+    const card3D = new Card3D(cardData, deck.x, deck.y, 0);
+    card3D.spawned = true;
+    card3D.faceUp = 0;
+    card3D.targetFaceUp = 0;
+    this.cards.set(cardData.id, card3D);
+    debugLogger.log('3dCards', `Spawned Card3D for ${cardData.name}`, { cardId: cardData.id });
+    return card3D;
+  }
+
+  /** Remove a spawned card from the table once the game no longer holds it. */
+  despawnCard(card3D) {
+    if (card3D.homeZone && this.zoneCards[card3D.homeZone]) {
+      this.zoneCards[card3D.homeZone].delete(card3D);
+      this.dirtyZones.add(card3D.homeZone);
+    }
+    this.cards.delete(card3D.id);
+    this.renderQueueDirty = true;
+  }
+
+  /** Screen position of the deck (field grid slot 0). */
+  getDeckPosition() {
+    const fieldConfig = LayoutManager.getZoneConfig('field', this.viewportWidth, this.viewportHeight, this.playerCount);
+    return new LayoutManager().layoutGrid([{ gridSlot: 0 }], fieldConfig)[0];
+  }
+
+  /**
    * Build mapping of cardId → zoneName from game state
    * Uses the playerCount already set in this.playerCount to determine zone names
+   * @param {Map} [cardDataById] - filled with cardId → card data, when given
    */
-  buildZoneMapping(gameState) {
+  buildZoneMapping(gameState, cardDataById = null) {
     const mapping = new Map();
 
+    const addCard = (card, zone) => {
+      mapping.set(card.id, zone);
+      cardDataById?.set(card.id, card);
+    };
     const addCards = (cards, zone) => {
       if (cards) {
-        cards.forEach(card => mapping.set(card.id, zone));
+        cards.forEach(card => addCard(card, zone));
       }
     };
 
@@ -312,12 +348,12 @@ export class Card3DManager {
 
     // Handle single drawnCard (not an array)
     if (gameState.drawnCard) {
-      mapping.set(gameState.drawnCard.id, 'drawnCard');
+      addCard(gameState.drawnCard, 'drawnCard');
     }
 
     // Handle opponent played card (single card during opponent_playing phase)
     if (gameState.opponentPlayedCard) {
-      mapping.set(gameState.opponentPlayedCard.id, 'opponentPlayedCard');
+      addCard(gameState.opponentPlayedCard, 'opponentPlayedCard');
     }
 
     addCards(gameState.field, 'field');
@@ -470,11 +506,7 @@ export class Card3DManager {
     // Special handling for deck zone - deck cards are rendered separately at field gridSlot 0 position
     if (zone === 'deck') {
       // Position all deck cards at the field gridSlot 0 position (calculated dynamically)
-      const fieldConfig = LayoutManager.getZoneConfig('field', this.viewportWidth, this.viewportHeight, this.playerCount);
-      const fieldLayoutManager = new LayoutManager();
-      const dummyCard = { gridSlot: 0 };
-      const positions = fieldLayoutManager.layoutGrid([dummyCard], fieldConfig);
-      const slot0Position = positions[0];
+      const slot0Position = this.getDeckPosition();
 
       // All deck cards share the same position (they're stacked visually in Renderer)
       // Deck cards are ALWAYS snapped to their position (not animated) because they're rendered
