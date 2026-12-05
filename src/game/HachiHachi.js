@@ -346,6 +346,7 @@ export class HachiHachi {
     // Track which players have called sage (risky continuation)
     // If they don't improve by end of round, they lose all points
     this.sagePlayers = new Set(); // Players who chose sage
+    this.decisionAfterDraw = false; // set at each dekiyaku check; read by callSage (#208)
     this.sageBaselineKakuyaku = {}; // Track dekiyaku value at time of sage decision
     for (let i = 0; i < 3; i++) {
       this.sageBaselineKakuyaku[i] = 0; // Will be set when sage is called
@@ -831,7 +832,8 @@ export class HachiHachi {
       currentPlayer.captured.push(drawnCard, fieldCard);
       this.field = this.field.filter(c => c.id !== fieldCard.id);
 
-      // Check dekiyaku
+      // Check dekiyaku (a sage from here ends the turn: see callSage)
+      this.decisionAfterDraw = true;
       const newDekiyaku = Dekiyaku.detectDekiyaku(currentPlayer.captured);
       const previousDekiyakuCount = (this.players[this.currentPlayerIndex].dekiyaku || []).length;
       const newDekiyakuGained = newDekiyaku.length > previousDekiyakuCount;
@@ -987,6 +989,7 @@ export class HachiHachi {
       totalCaptured: currentPlayer.captured.length
     });
 
+    this.decisionAfterDraw = false; // hand-card match: a sage still draws
     // Update the player's current dekiyaku
     this.players[this.currentPlayerIndex].dekiyaku = newDekiyaku;
 
@@ -1105,7 +1108,8 @@ export class HachiHachi {
         currentPlayer.captured.push(card, ...matches);
         this.field = this.field.filter(c => !matches.includes(c));
 
-        // Check dekiyaku
+        // Check dekiyaku (a sage from here ends the turn: see callSage)
+        this.decisionAfterDraw = true;
         const newDekiyaku = Dekiyaku.detectDekiyaku(currentPlayer.captured);
         const previousDekiyakuCount = (this.players[this.currentPlayerIndex].dekiyaku || []).length;
         const newDekiyakuGained = newDekiyaku.length > previousDekiyakuCount;
@@ -1191,7 +1195,8 @@ export class HachiHachi {
         currentPlayer.captured.push(card, fieldCard);
         this.field = this.field.filter(c => c.id !== fieldCard.id);
 
-        // Check dekiyaku
+        // Check dekiyaku (a sage from here ends the turn: see callSage)
+        this.decisionAfterDraw = true;
         const newDekiyaku = Dekiyaku.detectDekiyaku(currentPlayer.captured);
         const previousDekiyakuCount = (this.players[this.currentPlayerIndex].dekiyaku || []).length;
         const newDekiyakuGained = newDekiyaku.length > previousDekiyakuCount;
@@ -1465,8 +1470,16 @@ export class HachiHachi {
     // Clear finalized dekiyaku (can still improve)
     player.finalizedDekiyaku = undefined;
 
-    // Continue to draw phase (dekiyaku will be updated if new ones are captured)
-    this.proceedToDrawPhase();
+    // Continue the turn from where the dekiyaku was formed: after a hand-card
+    // match the seat still draws; after a drawn-card capture the turn is over (#208)
+    const afterDraw = this.decisionAfterDraw;
+    this.decisionAfterDraw = false;
+    if (afterDraw) {
+      this.phase = 'drawing';
+      this.nextPlayer();
+    } else {
+      this.proceedToDrawPhase();
+    }
   }
 
   /**
