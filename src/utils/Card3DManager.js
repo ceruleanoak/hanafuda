@@ -4,6 +4,7 @@
 
 import { Card3D } from './Card3D.js';
 import { LayoutManager } from './LayoutManager.js';
+import { RENDER_LAYERS } from './renderLayers.js';
 import { debugLogger } from './DebugLogger.js';
 import { ANIMATION_STAGE, STAGE_DEFINITIONS, getStage } from './AnimationStageRegistry.js';
 import { animationPipeline } from './AnimationPipeline.js';
@@ -431,7 +432,7 @@ export class Card3DManager {
 
     // Deck zone doesn't have a traditional config - handle it specially
     if (zone === 'deck') {
-      card3D.renderLayer = 1; // Deck cards are below other elements
+      card3D.setLayer(RENDER_LAYERS.DECK); // Deck cards are below other elements
       if (!animate) {
         card3D.faceUp = 0; // Deck cards face down
         card3D.targetFaceUp = 0;
@@ -442,9 +443,10 @@ export class Card3DManager {
     // Get zone config to set properties
     const config = LayoutManager.getZoneConfig(zone, this.viewportWidth, this.viewportHeight, this.playerCount, this.useAnimations);
 
-    // Always set render layer (important for correct drawing order)
+    // Always set the home layer (important for correct drawing order, #174).
+    // A card in flight keeps the animation layer until it lands.
     if (config.renderLayer !== undefined) {
-      card3D.renderLayer = config.renderLayer;
+      card3D.setLayer(config.renderLayer);
     }
 
     if (!animate) {
@@ -551,15 +553,9 @@ export class Card3DManager {
       // Capture previousZone at the top of the iteration before any mutations
       const cardPreviousZone = card3D.previousZone;
 
-      // Update render layer (but preserve animation layer 10 if card is display animating)
+      // Update the home layer (a display-animating card keeps the animation layer until it lands)
       if (config.renderLayer !== undefined) {
-        if (card3D.isDisplayAnimating) {
-          // Card is display animating - keep it at layer 10, but save zone's layer for later
-          card3D.homeRenderLayer = config.renderLayer;
-        } else {
-          // Normal zone layer assignment
-          card3D.renderLayer = config.renderLayer;
-        }
+        card3D.setLayer(config.renderLayer);
       }
 
       // Update face state
@@ -643,9 +639,7 @@ export class Card3DManager {
               tweenTarget.z = 0; // Return to z=0 at end of arc
 
               // Elevate render layer so the scale effect (based on Z) is visible during arc
-              card3D.homeRenderLayer = card3D.renderLayer;
-              card3D.renderLayer = 10;
-              card3D.isDisplayAnimating = true;
+              card3D.liftToAnimationLayer();
             } else if (zone !== 'field') {
               // Non-field, non-trick zones animate normally with Z
               tweenTarget.z = pos.z;
@@ -796,11 +790,14 @@ export class Card3DManager {
       this.renderQueueDirty = false; // Mark as clean after rebuild
     }
 
-    // Sort by render layer, then Z, then deterministic tiebreaks so
-    // tied cards never depend on the array's previous order (#160)
+    // Sort by draw layer (zone layer, raised while hovered or held, #174), then Z,
+    // then deterministic tiebreaks so tied cards never depend on the array's
+    // previous order (#160). Hit testing walks this same order.
     this.renderQueue.sort((a, b) => {
-      if (a.renderLayer !== b.renderLayer) {
-        return a.renderLayer - b.renderLayer;
+      const layerA = a.getDrawLayer();
+      const layerB = b.getDrawLayer();
+      if (layerA !== layerB) {
+        return layerA - layerB;
       }
       if (a.z !== b.z) {
         return a.z - b.z;

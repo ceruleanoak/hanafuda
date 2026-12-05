@@ -33,6 +33,8 @@ Control payloads such as `TEYAKU_PAYMENT`'s `onContinue` belong to one owner, th
 
 **Mode registry** (ADR 0003): `src/modes/registry.js` has one descriptor per mode: `createGame`, `start`, `headerItems`, `menuItems` (mode-specific ☰ menu items), `setup`, `instructions`, and optionally `enter` and `showsWinCondition`. `main.js` looks modes up with `getMode(id)` instead of branching. A new mode is a new descriptor, and `tests/mode-registry.test.js` checks it automatically.
 
+**Render layers** (ADR 0005): draw order is the frozen `RENDER_LAYERS` table in `src/utils/renderLayers.js`. Zone configs name their layer from it. Only `Card3D` writes layers, through `setLayer`, `liftToAnimationLayer` and `settleLayer`. Hovered and held cards are raised by `getDrawLayer()`, which drawing and hit testing both use. Shadows grow with `getLift()`.
+
 **Messages and copy** (ADR 0004): player-facing text is a key in `src/data/copy.js` (`COPY`, `MENU_COPY`). Games call `say(game, key, params)` from `src/game/messages.js`. It emits `GAME_EVENTS.MESSAGE` with `{ key, kind, text, params }`, and the help bar (`src/ui/HelpBar.js`) routes messages by kind: `prompt`/`status` on line 1, `event` on line 2. Name cards with `cardName(card)`. Modes that still set `this.message` directly are polled until they migrate.
 
 ---
@@ -131,7 +133,7 @@ Each phase builds a seam, fixes its open bugs through that seam, and then turns 
 | 2 | Shared rule data: card values, all yaku tables | #158 (other modes) | A4 |
 | 3 | Mode registry + event channel | – | A2 ratchet (47 → 27), A3 |
 | 4 | UI shell: ☰ menu, help bar + copy, modals out of `main.js` | #167, #165, #169 | A2 → 0, A8, A1 ratchet |
-| 5 | Render contracts: `RENDER_LAYERS`, `Card3D.setLayer`, hold layer + shadows, `pile` layout | #174, #176 | A7 |
+| 5 | Render contracts: 5a `RENDER_LAYERS`, `Card3D.setLayer`, hold layer + shadows (ADR 0005); 5b `pile` layout | #174, #176 | A7 → 0 (5a) |
 | 6 | Input and animation sequences out of `main.js` | #162 | A1 ratchet |
 
 Phase 0 comes first. Phases 1, 2 and 5 touch separate files and can run in parallel. Phase 3 follows 1, phase 4 follows 3, and phase 6 comes last.
