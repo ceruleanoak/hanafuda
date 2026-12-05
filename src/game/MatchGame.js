@@ -5,7 +5,7 @@
 
 import { Deck } from './Deck.js';
 import { EventChannel } from './events.js';
-import { say } from './messages.js';
+import { say, startRound } from './messages.js';
 
 export class MatchGame {
   constructor(gameOptions = null) {
@@ -81,6 +81,7 @@ export class MatchGame {
    * @param {number} viewportHeight - Viewport height for calculating positions
    */
   reset(viewportWidth = null, viewportHeight = null) {
+    startRound(this); // a new board: the last game's "Match!" events are stale
     this.deck.reset();
 
     // Stop any running timer

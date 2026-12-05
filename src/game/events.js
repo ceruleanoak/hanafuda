@@ -21,7 +21,7 @@ export const GAME_EVENTS = Object.freeze({
   OPPONENT_DECISION: 'opponentDecision',
   /** Sakura: a hiki (all four cards of a month) was captured. Payload: { month, cards } */
   HIKI_ANNOUNCEMENT: 'hikiAnnouncement',
-  /** Every round-based mode: a round was dealt; earlier messages are stale (ADR 0004). Payload: { round } */
+  /** Every mode: a round or board was dealt; earlier messages are stale (ADR 0004). Payload: { round } (Match: always 1) */
   ROUND_START: 'roundStart',
   /** Player-facing message (ADR 0004). Payload: { key, kind, text, params } from formatMessage in src/data/copy.js */
   MESSAGE: 'message'

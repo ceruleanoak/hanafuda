@@ -6,6 +6,7 @@ import { COPY, MESSAGE_KINDS, formatMessage, cardName, seatName } from '../src/d
 import { KoiKoi } from '../src/game/KoiKoi.js';
 import { Sakura } from '../src/game/Sakura.js';
 import { KoiKoiShop } from '../src/game/KoiKoiShop.js';
+import { MatchGame } from '../src/game/MatchGame.js';
 import { GAME_EVENTS } from '../src/game/events.js';
 import { MessageScheduler } from '../src/ui/messageScheduler.js';
 import { fitFontSize, MIN_SCALE, MIN_FONT_PX } from '../src/ui/HelpBar.js';
@@ -274,6 +275,16 @@ test('a new round tells the UI that earlier messages are stale', () => {
   game.currentRound = 2;
   game.reset();
   assert.deepEqual(rounds, [2]);
+});
+
+test('a new Match board clears the last game\'s "Match!" events', () => {
+  const game = new MatchGame();
+  const order = [];
+  game.on(GAME_EVENTS.ROUND_START, () => order.push('roundStart'));
+  game.on(GAME_EVENTS.MESSAGE, (m) => order.push(m.key));
+  game.startNewGame();
+  game.stopTimer();
+  assert.deepEqual(order, ['roundStart', 'match.selectCard']);
 });
 
 test('Shop deals through its own reset and still signals the new round', () => {
