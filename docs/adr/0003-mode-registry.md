@@ -41,3 +41,21 @@ The mode list was also written out again in `index.html`. A new mode meant editi
 ## Addendum (Phase 4a, #167): `menuItems`
 
 The header buttons moved into a ☰ menu (`src/ui/HeaderMenu.js`, items in `src/ui/headerMenuItems.js`). Descriptors gain a required `menuItems` array of `MENU_ITEMS` keys, listing that mode's own menu items: `bombRule` (Koi-Koi) and `variations` (Sakura). Global items (Help, Card Back, Options, New Game, and Animator with `?debug`) are always in the menu. `HEADER_ITEMS` now lists only the elements still in the header (`score`, `trickList`); `variations` moved to `MENU_ITEMS`. The contract test checks `menuItems` against `MENU_ITEMS`.
+
+## Addendum (Phase 6b, #162): `input`
+
+Canvas input moved out of `main.js` into `src/ui/CardInput.js`, and Match's flip-a-card input into `src/ui/MatchFlipInput.js`. `main.js` creates `CardInput`, attaches it, and calls `update`, `render` and `syncSelection` from its loop and `updateUI`. The input code branched on the mode in four places (Match flips, Hachi-Hachi press, drop and double-click). Descriptors gain a required, frozen `input` object instead:
+
+| Field | Values | Meaning |
+|---|---|---|
+| `style` | `INPUT_STYLES.PLAY`, `INPUT_STYLES.FLIP` | press, drag and click to capture; or a press flips the card (Match) |
+| `doubleClick` | `DOUBLE_CLICK.AUTO_MATCH`, `PLACE_UNMATCHED`, `NONE` | double-clicking a hand card captures its match (Koi-Koi, Shop), places it when it has no match (Hachi-Hachi), or does nothing (Sakura, Match) |
+
+The contract test checks both values, and checks that the game offers the methods its input calls: `selectCard` and `placeCardOnField` for `play`, `handleCardClick` for `flip`, and `autoMatchCard` for `autoMatch`. That replaces the old `typeof game.autoMatchCard` capability check.
+
+Hachi-Hachi used its own press path; it now uses the `play` rules that the other modes use. Players see these differences:
+- A field card press resolves on mousedown, as in Koi-Koi, instead of on mouseup.
+- Cards outside the player's hand and the field (opponent hands, piles, deck) can no longer be picked up and dragged around; they went back on release anyway.
+- A field card pressed in `select_hand` is ignored up front instead of being refused by `selectCard`.
+
+A2 goes from 26 to 19: the four input branches, plus the Sakura gaji pulse and the Match floating-text update and render. The gaji pulse now follows the `gaji_selection` phase, which only Sakura has. It also stops when the player leaves Sakura mid-selection; before, it kept pulsing.
