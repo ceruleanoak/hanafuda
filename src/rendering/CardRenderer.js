@@ -3,7 +3,6 @@
  */
 
 import { versionedUrl } from '../utils/version.js';
-import { RENDER_LAYERS } from '../utils/renderLayers.js';
 
 export class CardRenderer {
   constructor() {
@@ -572,78 +571,6 @@ export class CardRenderer {
     };
   }
 
-  /**
-   * Draw card thickness effect (simulates 3D depth)
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} x - Card x position
-   * @param {number} y - Card y position
-   * @param {number} width - Card width
-   * @param {number} height - Card height
-   * @param {number} scale - Card scale
-   * @param {number} faceUp - Face up value (0-1)
-   */
-  drawDropShadow(ctx, centerX, centerY, width, height, z) {
-    // centerX, centerY are the card's center point (same as Card3D.x, Card3D.y)
-    // This ensures the shadow is positioned relative to the same origin as the card
-
-    // Shadow scale inverse to card z - as card rises, shadow shrinks
-    // At z=0: shadowScale = 1.0 (same size as card)
-    // At z=100: shadowScale = 0.7
-    // At z=150: shadowScale = 0.55
-    const shadowScale = Math.max(0.2, 1.0 - (z / 300) * 0.8);
-    const shadowWidth = width * shadowScale;
-    const shadowHeight = height * shadowScale; // Full height shadow at z=0
-
-    // Shadow position: same position as card, offset by 2px down
-    // Shadow uses the same center point as the card, just shifted down slightly
-    const shadowOffsetY = 2; // 2px downward offset
-    // Calculate shadow top-left corner (same centering as card)
-    const shadowX = centerX - shadowWidth / 2;
-    const shadowY = centerY - shadowHeight / 2 + shadowOffsetY; // Same Y as card + 2px
-
-    // Draw shadow as a square with dithered edges
-    // Higher z = more transparent (card further from surface)
-    const shadowOpacity = Math.max(0.05, 0.3 - (z / 300) * 0.25);
-
-    ctx.save();
-
-    // Draw base square shadow
-    ctx.fillStyle = `rgba(0, 0, 0, ${shadowOpacity * 0.8})`;
-    ctx.fillRect(shadowX, shadowY, shadowWidth, shadowHeight);
-
-    // Create dithered edge effect by drawing semi-transparent border gradient
-    const ditherWidth = 3; // Width of dithered edge
-
-    // Top edge dither
-    const topGradient = ctx.createLinearGradient(shadowX, shadowY - ditherWidth, shadowX, shadowY);
-    topGradient.addColorStop(0, `rgba(0, 0, 0, 0)`);
-    topGradient.addColorStop(1, `rgba(0, 0, 0, ${shadowOpacity * 0.8})`);
-    ctx.fillStyle = topGradient;
-    ctx.fillRect(shadowX, shadowY - ditherWidth, shadowWidth, ditherWidth);
-
-    // Left edge dither
-    const leftGradient = ctx.createLinearGradient(shadowX - ditherWidth, shadowY, shadowX, shadowY);
-    leftGradient.addColorStop(0, `rgba(0, 0, 0, 0)`);
-    leftGradient.addColorStop(1, `rgba(0, 0, 0, ${shadowOpacity * 0.8})`);
-    ctx.fillStyle = leftGradient;
-    ctx.fillRect(shadowX - ditherWidth, shadowY, ditherWidth, shadowHeight);
-
-    // Right edge dither
-    const rightGradient = ctx.createLinearGradient(shadowX + shadowWidth, shadowY, shadowX + shadowWidth + ditherWidth, shadowY);
-    rightGradient.addColorStop(0, `rgba(0, 0, 0, ${shadowOpacity * 0.8})`);
-    rightGradient.addColorStop(1, `rgba(0, 0, 0, 0)`);
-    ctx.fillStyle = rightGradient;
-    ctx.fillRect(shadowX + shadowWidth, shadowY, ditherWidth, shadowHeight);
-
-    // Bottom edge dither
-    const bottomGradient = ctx.createLinearGradient(shadowX, shadowY + shadowHeight, shadowX, shadowY + shadowHeight + ditherWidth);
-    bottomGradient.addColorStop(0, `rgba(0, 0, 0, ${shadowOpacity * 0.8})`);
-    bottomGradient.addColorStop(1, `rgba(0, 0, 0, 0)`);
-    ctx.fillStyle = bottomGradient;
-    ctx.fillRect(shadowX, shadowY + shadowHeight, shadowWidth, ditherWidth);
-
-    ctx.restore();
-  }
 
   /**
    * Draw a soft shadow under a lifted card (hovered, held, or in flight, #174).
@@ -708,15 +635,11 @@ export class CardRenderer {
     // Apply opacity
     ctx.globalAlpha = opacity;
 
-    // Shadows follow draw order: lifted cards (hovered, held, in flight) get a
-    // shadow sized by lift; cards resting on the table keep the flat drop shadow
+    // Only off-table cards (held, presented, travelling) cast a shadow, sized by lift
     const faceUp = card3D.faceUp;
     const lift = card3D.getLift();
     if (lift > 0) {
       this.drawLiftShadow(ctx, x, y, scaledWidth, scaledHeight, lift, card3D.baseScale);
-    } else if (card3D.renderLayer !== RENDER_LAYERS.ANIMATION) {
-      // Shadow uses the same center point as the card (card3D.x, card3D.y)
-      this.drawDropShadow(ctx, card3D.x, card3D.y, scaledWidth, scaledHeight, card3D.z);
     }
 
     // Check if this is a wild card (Gaji in Sakura mode)

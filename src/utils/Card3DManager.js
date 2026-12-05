@@ -692,6 +692,7 @@ export class Card3DManager {
                 card3D.wait(displayDelay);
               }
             } else {
+              if (isBeingCaptured || sourceZone !== cardPreviousZone) card3D.beginTransit();
               card3D.tweenTo(
                 tweenTarget,
                 duration,

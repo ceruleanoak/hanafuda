@@ -101,6 +101,7 @@ export class Card3D {
     this.renderLayer = RENDER_LAYERS.FIELD; // Current layer (higher = drawn later)
     this.homeRenderLayer = RENDER_LAYERS.FIELD; // The home zone's layer, restored when a card lands
     this.isDisplayAnimating = false; // On the animation layer until it lands
+    this.inTransit = false; // Moving between zones until it lands (shadow)
 
     // ===== STATE TRACKING =====
     this.isAtHome = true;
@@ -601,10 +602,19 @@ export class Card3D {
   }
 
   /**
+   * The card has left one zone for another and is off the table until it
+   * lands (settleLayer). Relayouts within a zone don't count.
+   */
+  beginTransit() {
+    this.inTransit = true;
+  }
+
+  /**
    * Return to the home zone's layer once the card has landed. Display zones
    * (drawn card, opponent's played card) stay on the animation layer.
    */
   settleLayer() {
+    this.inTransit = false;
     if (DISPLAY_ZONES.includes(this.homeZone)) return;
     this.renderLayer = this.homeRenderLayer;
     this.isDisplayAnimating = false;
@@ -622,13 +632,16 @@ export class Card3D {
   }
 
   /**
-   * How high the card is lifted off the table, for its shadow. Resting cards
-   * have no lift; fan z offsets are only for draw order.
+   * How high the card is lifted off the table, for its shadow. Only cards off
+   * the table cast one: held, presented (drawn or played card) or travelling
+   * between zones. Cards on the table, hovered ones included, have no lift;
+   * fan z offsets are only for draw order.
    */
   getLift() {
     if (this.isDragging) return Math.max(this.z, LIFT.HELD);
-    if (this.isHovered) return Math.max(this.z, LIFT.HOVER);
-    return this.renderLayer === RENDER_LAYERS.ANIMATION ? this.z : 0;
+    if (DISPLAY_ZONES.includes(this.homeZone)) return Math.max(this.z, LIFT.PRESENTED);
+    if (this.inTransit) return Math.max(this.z, LIFT.TRANSIT);
+    return 0;
   }
 
   /**

@@ -100,17 +100,51 @@ test('held and hovered cards draw above every zone, and drop back on release', (
   assert.equal(c.getDrawLayer(), RENDER_LAYERS.HAND);
 });
 
-test('lift drives shadows: held > hovered > resting', () => {
+test('only off-table cards cast a shadow: held, presented or travelling', () => {
   const c = card(0);
   c.homeZone = 'player0Hand';
   c.setLayer(RENDER_LAYERS.HAND);
   c.z = 4; // fan z offsets are draw order, not lift
-  assert.equal(c.getLift(), 0);
+  assert.equal(c.getLift(), 0, 'resting');
   c.setHovered(true);
-  assert.equal(c.getLift(), LIFT.HOVER);
+  assert.equal(c.getLift(), 0, 'hovered cards stay on the table');
   c.isDragging = true;
   assert.equal(c.getLift(), LIFT.HELD);
-  assert.ok(LIFT.HELD > LIFT.HOVER);
+  c.isDragging = false;
+  c.setHovered(false);
+
+  // Travelling to another zone: lifted until it lands, whatever its z
+  c.homeZone = 'field';
+  c.setLayer(RENDER_LAYERS.FIELD);
+  c.beginTransit();
+  c.tweenTo({ x: 10, y: 10, z: 0 }, 100);
+  assert.equal(c.getLift(), LIFT.TRANSIT);
+  finishTween(c);
+  assert.equal(c.getLift(), 0, 'landed');
+
+  // Presented drawn card: lifted while on display, even at rest with z 0
+  c.homeZone = 'drawnCard';
+  c.setLayer(RENDER_LAYERS.DRAWN_CARD);
+  c.z = 0;
+  assert.equal(c.getLift(), LIFT.PRESENTED);
+  assert.ok(LIFT.HELD > LIFT.PRESENTED && LIFT.PRESENTED > LIFT.TRANSIT && LIFT.TRANSIT > 0);
+});
+
+test('a card moving between zones is in transit; a relayout within its zone is not', () => {
+  const manager = managerWith();
+  const a = card(0, 1);
+  const b = card(1, 2);
+  manager.cards.set(a.id, a);
+  manager.cards.set(b.id, b);
+  manager.assignToZone(a, 'player0Hand', false);
+  manager.assignToZone(b, 'player0Hand', false);
+
+  manager.moveCardToZone(a, 'field');
+  manager.updateDirtyZones();
+  assert.equal(a.inTransit, true, 'hand to field');
+  assert.equal(b.inTransit, false, 'the hand card sliding over stays on the table');
+  for (let i = 0; i < 200; i++) { a.update(0.016); b.update(0.016); }
+  assert.equal(a.inTransit, false, 'landed');
 });
 
 function managerWith(playerCount = 2) {
