@@ -9,6 +9,7 @@ import { AdvancedAI } from './AdvancedAI.js';
 import { debugLogger } from '../utils/DebugLogger.js';
 import { GAME_EVENTS, EventChannel } from './events.js';
 import { say, startRound } from './messages.js';
+import { schedule, cancelScheduled } from './roundTimers.js';
 import { createKoikoiState, displayScore, resolveScoring, scoreRound } from './koikoi/rulesCore.js';
 
 export class KoiKoi {
@@ -213,7 +214,7 @@ export class KoiKoi {
       this.playerScore += 6;
       this.opponentScore += 6;
       this.phase = 'round_over';
-      setTimeout(() => this.endRound(), 3000);
+      schedule(this, () => this.endRound(), 3000);
       return;
     } else if (fourOfAKind.player) {
       // Player has Four of a Kind - instant win
@@ -221,7 +222,7 @@ export class KoiKoi {
       this.playerScore += 6;
       this.koikoiState.roundWinner = 'player';
       this.phase = 'round_over';
-      setTimeout(() => this.endRound(), 3000);
+      schedule(this, () => this.endRound(), 3000);
       return;
     } else if (fourOfAKind.opponent) {
       // Opponent has Four of a Kind - instant win
@@ -229,7 +230,7 @@ export class KoiKoi {
       this.opponentScore += 6;
       this.koikoiState.roundWinner = 'opponent';
       this.phase = 'round_over';
-      setTimeout(() => this.endRound(), 3000);
+      schedule(this, () => this.endRound(), 3000);
       return;
     }
 
@@ -240,7 +241,7 @@ export class KoiKoi {
     } else {
       // Opponent goes first - trigger opponent turn after short delay
       this.say('koikoi.opponentFirst');
-      setTimeout(() => this.opponentTurn(), 400);
+      schedule(this, () => this.opponentTurn(), 400);
     }
   }
 
@@ -357,21 +358,21 @@ export class KoiKoi {
       return false;
     }
 
+    // A bomb card is discarded as a pass, also when it replaces a selected
+    // hand card: selecting it then clicking it again placed it (#204)
+    const choosingHand = this.phase === 'select_hand' || this.phase === 'select_field';
+    if (owner === 'player' && choosingHand && this.isBombCard(card)) {
+      const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
+      if (cardIndex < 0) return false;
+      this.playerHand.splice(cardIndex, 1);
+      this.selectedCards = [];
+      this.say('koikoi.bombPass', { seat: 'player' });
+      this.drawPhase();
+      return true;
+    }
+
     // Select card from hand
     if (this.phase === 'select_hand' && owner === 'player') {
-      // Check if this is a bomb card
-      if (this.isBombCard(card)) {
-        // Bomb card - discard it and go to draw phase
-        const cardIndex = this.playerHand.findIndex(c => c.id === card.id);
-        if (cardIndex >= 0) {
-          this.playerHand.splice(cardIndex, 1);
-          this.say('koikoi.bombPass', { seat: 'player' });
-          this.drawPhase();
-          return true;
-        }
-        return false;
-      }
-
       // Check for bomb variation automatic multi-play (4 cards total)
       if (this.gameOptions && this.gameOptions.get('bombVariationEnabled')) {
         const bombResult = this.checkAndExecuteBombPlay(card, 'player');
@@ -470,6 +471,7 @@ export class KoiKoi {
 
   /** Per-round message state; every deal path (reset, Shop's custom hand) calls this. */
   beginRound() {
+    cancelScheduled(this);
     this.announcedYaku = { player: null, opponent: null };
     startRound(this);
   }
@@ -574,7 +576,7 @@ export class KoiKoi {
       this.say('koikoi.opponentBombs', { month, count: handCards.length });
 
       // Brief delay to show the bomb play
-      setTimeout(() => {
+      schedule(this, () => {
         // Remove hand cards
         handCards.forEach(hc => {
           const idx = this.opponentHand.findIndex(c => c.id === hc.id);
@@ -760,7 +762,7 @@ export class KoiKoi {
         this.audioManager.playSnapSound();
       }
 
-      setTimeout(() => {
+      schedule(this, () => {
         // Remove all matching cards from field
         this.field = this.field.filter(c => c.month !== handCard.month);
         this.assignFieldGridSlots();
@@ -859,7 +861,7 @@ export class KoiKoi {
     this.say('koikoi.drawing', { seat: 'player' });
 
     // Brief delay to show the drawing action
-    setTimeout(() => {
+    schedule(this, () => {
       const drawnCard = this.deck.draw();
       this.drawnCard = drawnCard;
 
@@ -875,7 +877,7 @@ export class KoiKoi {
         this.say('koikoi.celebrate', { month: drawnCard.month });
 
         // Delay state update so both drawn card AND field cards are visible together
-        setTimeout(() => {
+        schedule(this, () => {
           // Update captures after showing both cards
           this.field = this.field.filter(c => c.month !== drawnCard.month);
           this.assignFieldGridSlots();
@@ -897,7 +899,7 @@ export class KoiKoi {
           this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing both cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
@@ -912,7 +914,7 @@ export class KoiKoi {
           const fieldCard = matches[0];
 
           // Delay state update so both drawn card AND field card are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing both cards
             const fieldIndex = this.field.findIndex(c => c.id === fieldCard.id);
             this.field.splice(fieldIndex, 1);
@@ -931,7 +933,7 @@ export class KoiKoi {
           this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing all cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
@@ -943,7 +945,7 @@ export class KoiKoi {
           this.phase = 'show_drawn';
           this.say('koikoi.drew', { seat: 'player', card: drawnCard });
 
-          setTimeout(() => {
+          schedule(this, () => {
             this.field.push(drawnCard);
             this.assignFieldGridSlots();
             this.say('koikoi.drawPlaced', { seat: 'player', card: drawnCard });
@@ -1121,7 +1123,7 @@ export class KoiKoi {
     }
 
     // Short delay to make it feel natural
-    setTimeout(() => {
+    schedule(this, () => {
       this.resolveKoikoiDecision(decision, 'opponent');
     }, 750);
   }
@@ -1141,7 +1143,7 @@ export class KoiKoi {
       this.koikoiState.shobuCaller = player;
       console.log(`[KOIKOI] ${player} called shobu - will determine bonus eligibility`);
       this.say('koikoi.shobu', { seat: player });
-      setTimeout(() => this.endRound(), 750);
+      schedule(this, () => this.endRound(), 750);
     } else {
       // Continue playing (koi-koi): remember the score to beat for the penalty check
       const seatState = this.koikoiState.seats[player];
@@ -1193,7 +1195,7 @@ export class KoiKoi {
       this.turnStartYaku.opponent = [...this.opponentYaku];
 
       // Trigger opponent AI after short delay
-      setTimeout(() => this.opponentTurn(), 400);
+      schedule(this, () => this.opponentTurn(), 400);
     } else {
       this.currentPlayer = 'player';
       this.phase = 'select_hand';
@@ -1227,7 +1229,7 @@ export class KoiKoi {
       this.opponentPlayedCard = bombCard;
       this.say('koikoi.opponentPlays', { card: bombCard });
 
-      setTimeout(() => {
+      schedule(this, () => {
         this.opponentHand.splice(bombCardIndex, 1);
         this.say('koikoi.bombPass', { seat: 'opponent' });
         this.opponentPlayedCard = null;
@@ -1243,7 +1245,7 @@ export class KoiKoi {
         const bombResult = this.checkAndExecuteBombPlay(handCard, 'opponent');
         if (bombResult) {
           // Bomb play was executed, now continue to draw phase
-          setTimeout(() => {
+          schedule(this, () => {
             this.opponentDrawPhase();
           }, 600);
           return;
@@ -1313,7 +1315,7 @@ export class KoiKoi {
     this.opponentPlayedCard = handCard; // Store for display
     this.say('koikoi.opponentPlays', { card: handCard });
 
-    setTimeout(() => {
+    schedule(this, () => {
       console.log('[OPPONENT] Processing card play after timeout');
       // Remove from opponent's hand
       this.opponentHand.splice(selectedCardIndex, 1);
@@ -1328,7 +1330,7 @@ export class KoiKoi {
           this.phase = 'opponent_celebrate';
           this.say('koikoi.celebrate', { month: handCard.month });
 
-          setTimeout(() => {
+          schedule(this, () => {
             this.field = this.field.filter(c => c.month !== handCard.month);
             this.assignFieldGridSlots();
             this.takeCards('opponent', [handCard, ...sameMonthOnField]);
@@ -1342,7 +1344,7 @@ export class KoiKoi {
           // Normal 2-card capture - show played card before matching
 
           // Delay state update so both played card AND field card are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing both cards
             const fieldIndex = this.field.findIndex(c => c.id === selectedMatch.id);
             this.field.splice(fieldIndex, 1);
@@ -1365,7 +1367,7 @@ export class KoiKoi {
           this.phase = 'opponent_celebrate';
           this.say('koikoi.celebrate', { month: handCard.month });
 
-          setTimeout(() => {
+          schedule(this, () => {
             this.field = this.field.filter(c => c.month !== handCard.month);
             this.assignFieldGridSlots();
             this.takeCards('opponent', [handCard, ...sameMonthOnField]);
@@ -1401,7 +1403,7 @@ export class KoiKoi {
     this.phase = 'opponent_drawing';
     this.say('koikoi.drawing', { seat: 'opponent' });
 
-    setTimeout(() => {
+    schedule(this, () => {
       const drawnCard = this.deck.draw();
       this.drawnCard = drawnCard;
 
@@ -1417,7 +1419,7 @@ export class KoiKoi {
           this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing both cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
@@ -1434,7 +1436,7 @@ export class KoiKoi {
           );
 
           // Delay state update so both drawn card AND field card are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing both cards
             const fieldIndex = this.field.findIndex(c => c.id === bestMatch.id);
             this.field.splice(fieldIndex, 1);
@@ -1453,7 +1455,7 @@ export class KoiKoi {
           this.say('koikoi.celebrate', { month: drawnCard.month });
 
           // Delay state update so both drawn card AND field cards are visible together
-          setTimeout(() => {
+          schedule(this, () => {
             // Update captures after showing all cards
             this.field = this.field.filter(c => c.month !== drawnCard.month);
             this.assignFieldGridSlots();
@@ -1465,7 +1467,7 @@ export class KoiKoi {
           this.phase = 'opponent_drawn';
           this.say('koikoi.drew', { seat: 'opponent', card: drawnCard });
 
-          setTimeout(() => {
+          schedule(this, () => {
             this.field.push(drawnCard);
             this.assignFieldGridSlots();
             this.say('koikoi.drawPlaced', { seat: 'opponent', card: drawnCard });
@@ -1533,7 +1535,7 @@ export class KoiKoi {
         this.sayGameOver();
       } else {
         this.say('koikoi.roundComplete', { round: this.currentRound, playerPoints: playerRoundScore, opponentPoints: opponentRoundScore });
-        setTimeout(() => this.startNextRound(), 3000);
+        schedule(this, () => this.startNextRound(), 3000);
       }
     }
   }

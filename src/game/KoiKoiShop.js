@@ -6,6 +6,7 @@
 
 import { GAME_EVENTS } from './events.js';
 import { KoiKoi } from './KoiKoi.js';
+import { schedule } from './roundTimers.js';
 import { createKoikoiState } from './koikoi/rulesCore.js';
 import { Deck } from './Deck.js';
 import { Yaku } from './Yaku.js';
@@ -365,7 +366,7 @@ export class KoiKoiShop extends KoiKoi {
       this.say('koikoi.opponentFirst');
       console.log('[SHOP] Opponent goes first - triggering opponentTurn()');
       // Trigger opponent turn after short delay
-      setTimeout(() => this.opponentTurn(), 400);
+      schedule(this, () => this.opponentTurn(), 400);
     }
   }
 
